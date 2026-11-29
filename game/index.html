@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>THE VAULT — A Two-Player Fighting Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #0a0a0a;
+    height: 100%;
+    overflow: hidden;
+    font-family: Georgia, serif;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px;
+  }
+  .frame {
+    border: 5px solid #f2efe6;
+    outline: 3px solid #141414;
+    box-shadow: 0 0 0 2px #e8a91c, 0 18px 60px rgba(0,0,0,0.8);
+    background: #000;
+    line-height: 0;
+  }
+  canvas {
+    display: block;
+    width: min(96vw, calc(96vh * 16 / 9));
+    height: auto;
+    max-height: 92vh;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    touch-action: none;
+    cursor: pointer;
+  }
+  .hint {
+    color: #8d8d8d;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .hint b { color: #e8a91c; }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <canvas id="game" width="1280" height="720"></canvas>
+  </div>
+  <div class="hint">
+    <b>P1 VEX</b> — A/D move · W jump · S block · F shot · G whip · H special · double-tap A/D roll &nbsp;|&nbsp;
+    <b>P2 UMBRA</b> — Arrows move/jump/block · K bolt · L claw · ; meteor · double-tap arrows blink
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

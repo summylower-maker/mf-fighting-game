@@ -104,7 +104,7 @@ class Game {
       this.projectiles.push(new Projectile(this.fighterA, 540, FLOOR - 132, 17, 6, 1, 7, 'shot', false));
       this.fx.spawnSparks(640, FLOOR - 120, '#d21f2b', 30);
       this.fx.spawnSparks(640, FLOOR - 120, '#e8a91c', 16);
-      this.fx.spawnWord(640, FLOOR - 260, 'HIT!', '#f2efe6', 72);
+      this.fx.spawnWord(640, FLOOR - 280, 'HIT!', '#f2efe6', 96);
       this.fx.spawnMuzzle(540, FLOOR - 132, 1);
       this.fx.addShake(0); // keep the frame still for the screenshot
     } else if (this.shot === 'win-vex' || this.shot === 'win-umbra') {
@@ -286,7 +286,13 @@ class Game {
       if (chosen === 'vex' || chosen === 'umbra') this.startMatch('1p', chosen);
     } else if (this.state === 'rematch') {
       if (chosen === 'rematch') this.startMatch(this.mode, this.playerPick);
-      else if (chosen === 'title') { this.state = 'title'; this.stateT = 0; this.sel = 0; }
+      else if (chosen === 'title') {
+        this.state = 'title'; this.stateT = 0; this.sel = 0;
+        // Clear any leftover match state (loser stuck in 'ko' with a frozen
+        // white hit-flash) so no stale fighter state can leak onto the title.
+        this.fighterA.reset(380, 1);
+        this.fighterB.reset(900, -1);
+      }
     }
   }
 
@@ -340,22 +346,22 @@ class Game {
       if (pr.dead) continue;
       const target = pr.owner === a ? b : a;
       const dx = Math.abs(pr.x - target.x);
-      const dy = Math.abs(pr.y - (target.y - 100));
-      if (dx < target.width / 2 + pr.size && dy < 110 && target.state !== 'ko') {
+      const dy = Math.abs(pr.y - (target.y - 128));
+      if (dx < target.width / 2 + pr.size && dy < 140 && target.state !== 'ko') {
         const res = target.takeHit(
           { dmg: pr.dmg, chip: pr.chip, knock: pr.big ? 12 : 6, hitstop: pr.big ? 2 : 0, fromX: pr.owner.x, word: null },
           this._worldFor(target, pr.owner),
         );
         if (res === 'hit' || res === 'ko') {
           this.fx.spawnSparks(pr.x, pr.y, pr.owner.color, pr.big ? 26 : 14);
-          if (pr.big) { this.fx.addShake(10); this.fx.flash = 0.5; }
+          if (pr.big) { this.fx.addShake(14); this.fx.flash = 0.5; }
           if (this.t - this.lastHitWord > 14) {
-            this.fx.spawnWord(pr.x, pr.y - 60, HIT_WORDS[Math.floor(Math.random() * HIT_WORDS.length)], pr.owner.color);
+            this.fx.spawnWord(pr.x, pr.y - 92, HIT_WORDS[Math.floor(Math.random() * HIT_WORDS.length)], pr.owner.color);
             this.lastHitWord = this.t;
           }
           if (pr.big) this.hitstopT = 2;
         } else if (res === 'blocked') {
-          this.fx.spawnWord(pr.x, pr.y - 60, BLOCK_WORDS[0], '#9fd8ff', 34);
+          this.fx.spawnWord(pr.x, pr.y - 92, BLOCK_WORDS[0], '#9fd8ff', 46);
         }
         if (res === 'ko') this._onKO(target);
         pr.dead = true;
@@ -379,7 +385,7 @@ class Game {
     if (this.state !== 'fight') return;
     const winner = loser === this.fighterA ? this.fighterB : this.fighterA;
     this.fx.spawnWord(loser.x, loser.y - 260, 'K.O.!', '#ffffff', 92);
-    this.fx.addShake(14);
+    this.fx.addShake(18);
     this.fx.flash = 0.6;
     this.hitstopT = 2; // heaviest moment only — two frames, then flow resumes
     this.endRound(winner, loser, 'ko');

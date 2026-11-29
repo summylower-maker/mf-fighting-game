@@ -101,8 +101,8 @@ export class Fighter {
 
   // Where a projectile leaves the fighter's hand / gun.
   muzzle() {
-    const reach = this.attack && this.attack.key === 'heavy' ? 30 : 52;
-    const h = this.def.id === 'vex' ? -132 : -128;
+    const reach = this.attack && this.attack.key === 'heavy' ? 38 : 66;
+    const h = this.def.id === 'vex' ? -168 : -164;
     return { x: this.x + this.facing * reach, y: this.y + h };
   }
 

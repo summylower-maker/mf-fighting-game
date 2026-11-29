@@ -6,6 +6,44 @@ import { halftone } from './arena.js';
 
 const INK = '#141414';
 
+// Umbra ending art — ann's reference image, pasted directly. Preloaded at
+// module load so the ending never shows a blank frame (the ending is minutes
+// into play). In the standalone single-file build the build script swaps
+// this path for an embedded base64 data URL.
+const UMBRA_ENDING_IMG = new Image();
+UMBRA_ENDING_IMG.src = './assets/umbra-ending.jpg';
+// Text box geometry measured from the reference image (1000x539 source px):
+// black box x 138..851, y 18..141; 5 text-line centres y 34.5/55/76/97/118.5.
+const UMBRA_ENDING_LINES = [
+  'Behind the great green cauldron, Umbra laughs.',
+  'He throws the ingredients in, one by one.',
+  'Green bubbles rise. Something stirs inside.',
+  'He does not care who the potion could save.',
+  'He only wants to know whether it works.',
+];
+const UMBRA_ENDING_BOX = { x0: 138, x1: 851, y0: 18, y1: 141, lineY: [34.5, 55, 76, 97, 118.5] };
+
+// Vex ending art — ann's reference image, pasted directly. Same treatment
+// as the Umbra ending. Image is 1000x535; text box measured from it:
+// black box x 138..851, y 21..144; 5 text-line centres y 38/59/80/100.5/123.
+// Title background — ann's three-panel comic triptych (Umbra + cauldron,
+// the Vault arena with the treasure chest, Vex under the full moon).
+// Image is 1000x533; drawn cover (scale 720/533, ~35px cropped per side)
+// so it fills the 1280x720 canvas with no distortion and no bars.
+const TITLE_BG_IMG = new Image();
+TITLE_BG_IMG.src = './assets/title-background.jpg';
+
+const VEX_ENDING_IMG = new Image();
+VEX_ENDING_IMG.src = './assets/vex-ending.jpg';
+const VEX_ENDING_LINES = [
+  'Vex picks up the suitcase and walks out of The Vault,',
+  'through the parting crowd, into the cold night.',
+  'He opens it. Gold light falls on his face.',
+  'The debt is paid. He is free —',
+  'but this freedom was bought with someone else’s blood.',
+];
+const VEX_ENDING_BOX = { x0: 138, x1: 851, y0: 21, y1: 144, lineY: [38, 59, 80, 100.5, 123] };
+
 // --- helpers ---------------------------------------------------------------
 function outlineText(ctx, text, x, y, size, fill, strokeW = 7, font = '"Arial Black", sans-serif') {
   ctx.font = `900 ${size}px ${font}`;
@@ -92,10 +130,35 @@ function drawPistol(ctx, x, y, angle, scale = 1) {
   ctx.fillStyle = '#1a1a1a';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
+  // barrel with a steel edge highlight
   ctx.beginPath(); ctx.rect(-4, -4, 30, 8); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.rect(0, 2, 8, 12); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#5a5a5a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-2, -2.5); ctx.lineTo(24, -2.5); ctx.stroke();
+  // cylinder: gold, per the sheet
   ctx.fillStyle = '#e8a91c';
-  ctx.fillRect(24, -2, 4, 4);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(6, 0, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.beginPath(); ctx.arc(4, -2, 2, 0, Math.PI * 2); ctx.fill();
+  // hammer spur
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath(); ctx.moveTo(-4, -4); ctx.lineTo(-9, -9); ctx.lineTo(-6, -10); ctx.lineTo(-1, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // curved grip: wood, per the sheet, with a gold pin
+  ctx.fillStyle = '#6b4a2f';
+  ctx.beginPath();
+  ctx.moveTo(0, 2); ctx.lineTo(8, 2); ctx.lineTo(6, 14); ctx.quadraticCurveTo(2, 16, -2, 13); ctx.lineTo(-4, 4);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(1, 4); ctx.quadraticCurveTo(3, 9, 2, 13); ctx.stroke();
+  ctx.fillStyle = '#e8a91c';
+  ctx.beginPath(); ctx.arc(2, 8, 1.6, 0, Math.PI * 2); ctx.fill();
+  // trigger guard
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(8, 4); ctx.quadraticCurveTo(12, 10, 6, 11); ctx.stroke();
+  // front sight (gold bead)
+  ctx.fillStyle = '#e8a91c';
+  ctx.fillRect(24, -3, 4, 5);
   ctx.restore();
 }
 
@@ -104,6 +167,7 @@ function drawVex(ctx, f, t) {
   const bob = p.bob;
   ctx.save();
   ctx.translate(f.x, f.y);
+  ctx.scale(1.28, 1.28);
   if (f.state === 'ko') {
     // crumpled on the floor
     ctx.rotate(f.facing * Math.PI / 2 * 0.94);
@@ -120,37 +184,95 @@ function drawVex(ctx, f, t) {
 
   // shadow is drawn by caller (arena floor) — skip here
   if (f.state !== 'ko') {
-    // back leg
+    // legs: dark trousers with a crease line
     const step = f.state === 'walk' ? Math.sin(f.walkPhase) * 12 : 0;
     limb(ctx, -2, -96, -18 - step, -2, 13, flash ? '#ffffff' : '#2e2e2e');
     limb(ctx, 2, -96, 16 + step, -2, 13, flash ? '#ffffff' : '#383838');
-    // shoes
-    ctx.fillStyle = INK;
-    ctx.beginPath(); ctx.ellipse(-20 - step, -4, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(18 + step, -4, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-8, -92); ctx.lineTo(-19 - step, -10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -92); ctx.lineTo(17 + step, -10); ctx.stroke();
+    // boots: pointed toe, heel, sole line
+    const boot = (bx) => {
+      ctx.fillStyle = flash ? '#ffffff' : '#101010';
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 10, -10); ctx.lineTo(bx + 8, -10); ctx.lineTo(bx + 16, -3);
+      ctx.quadraticCurveTo(bx + 10, 1, bx - 2, 0); ctx.lineTo(bx - 12, 0);
+      ctx.quadraticCurveTo(bx - 14, -5, bx - 10, -10);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = flash ? '#fff' : '#e8a91c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(bx - 12, -1); ctx.lineTo(bx + 12, -1); ctx.stroke();
+    };
+    boot(-18 - step); boot(16 + step);
+    // far-side (rear) arm, drawn BEFORE the coat so the body hides it:
+    // only the gloved hand + second revolver peek out behind the back/hip
+    if (f.state !== 'win' && f.state !== 'block' && !(f.attack && (f.attack.key === 'heavy' || f.attack.key === 'special'))) {
+      limb(ctx, -4, -146 + bob, -44, -70 + bob, 9, flash ? '#fff' : '#232323');
+      ctx.fillStyle = flash ? '#fff' : '#1a1a1a';
+      ctx.beginPath(); ctx.arc(-44, -70 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+      drawPistol(ctx, -44, -70 + bob, 1.9, 0.9);
+    }
     // long coat
     ctx.fillStyle = coat;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(-16, -158);
-    ctx.quadraticCurveTo(-30 + Math.sin(t * 0.05) * 4, -110, -34 - bob, -44);
+    ctx.quadraticCurveTo(-30 + Math.sin(t * 0.05) * 4, -110, -40 - bob, -44);
     ctx.quadraticCurveTo(-18, -34, -6, -38);
     ctx.lineTo(10, -38);
-    ctx.quadraticCurveTo(28, -34, 30 - bob, -48);
+    ctx.quadraticCurveTo(28, -34, 36 - bob, -48);
     ctx.quadraticCurveTo(24, -110, 16, -156);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
+    // coat shading: darker left side, warm rim light on the right edge
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.moveTo(-16, -158);
+    ctx.quadraticCurveTo(-30, -110, -40 - bob, -44);
+    ctx.quadraticCurveTo(-28, -38, -14, -40);
+    ctx.quadraticCurveTo(-22, -100, -14, -156);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,190,90,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, -156);
+    ctx.quadraticCurveTo(24, -110, 36 - bob, -48);
+    ctx.stroke();
+    // fold lines running down the coat
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-12, -140); ctx.quadraticCurveTo(-20, -100, -26, -52); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, -140); ctx.quadraticCurveTo(20, -100, 26, -54); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -136); ctx.quadraticCurveTo(2, -100, 0, -60); ctx.stroke();
     // coat collar
     ctx.fillStyle = coatDark;
     ctx.beginPath();
     ctx.moveTo(-16, -158); ctx.lineTo(0, -138); ctx.lineTo(16, -158); ctx.lineTo(0, -168);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    // white shirt + vest
-    ctx.fillStyle = flash ? '#ffffff' : '#e8e4d8';
-    ctx.beginPath();
-    ctx.moveTo(-7, -150); ctx.lineTo(7, -150); ctx.lineTo(3, -112); ctx.lineTo(-3, -112);
-    ctx.closePath(); ctx.fill();
+    // buttoned coat front (no shirt showing in side view, per the sheet)
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -150); ctx.quadraticCurveTo(2, -120, 0, -100); ctx.stroke();
+    // lapels
+    ctx.fillStyle = coatDark;
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-16, -158); ctx.lineTo(-2, -134); ctx.lineTo(-8, -118); ctx.lineTo(-20, -150); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16, -158); ctx.lineTo(2, -134); ctx.lineTo(8, -118); ctx.lineTo(20, -150); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // coat buttons down the chest, between the lapels
+    ctx.fillStyle = flash ? '#fff' : '#e8a91c';
+    [-140, -126, -112].forEach(by => { ctx.beginPath(); ctx.arc(0, by, 2.2, 0, Math.PI * 2); ctx.fill(); });
+    // belt with buckle + holster on the left hip
+    ctx.fillStyle = flash ? '#e8e8e8' : '#101010';
+    ctx.fillRect(-24, -102, 48, 7);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(-24, -102, 48, 7);
+    ctx.fillStyle = flash ? '#fff' : '#e8a91c';
+    ctx.fillRect(-4, -103, 8, 9);
+    ctx.strokeStyle = INK; ctx.strokeRect(-4, -103, 8, 9);
+    ctx.fillStyle = flash ? '#e8e8e8' : '#1d1d1d';
+    ctx.beginPath(); ctx.rect(-28, -100, 11, 16); ctx.fill(); ctx.stroke();
     // red scarf: band + flowing tail
     ctx.fillStyle = flash ? '#ffffff' : COLORS.red;
     ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
@@ -158,25 +280,53 @@ function drawVex(ctx, f, t) {
     ctx.moveTo(-13, -158); ctx.quadraticCurveTo(0, -150, 13, -158);
     ctx.lineTo(10, -146); ctx.quadraticCurveTo(0, -140, -10, -146);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+    // long scarf tail flowing down the back, per the sheet's side view
     const wave = Math.sin(t * 0.09) * 6;
     ctx.beginPath();
     ctx.moveTo(-8, -152);
-    ctx.quadraticCurveTo(-34, -146 + wave, -52 - Math.sin(t * 0.07) * 5, -128 + wave);
-    ctx.quadraticCurveTo(-30, -138, -12, -142);
+    ctx.quadraticCurveTo(-36, -146 + wave, -50 - Math.sin(t * 0.07) * 5, -118 + wave);
+    ctx.quadraticCurveTo(-56, -100 + wave, -52, -84 + wave);
+    ctx.lineTo(-44, -80 + wave);
+    ctx.lineTo(-40, -90 + wave);
+    ctx.lineTo(-34, -82 + wave);
+    ctx.quadraticCurveTo(-32, -104, -28, -128 + wave);
+    ctx.quadraticCurveTo(-26, -140, -12, -142);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    // head + hat
-    ctx.fillStyle = flash ? '#ffffff' : '#e8d5b8';
+    // scarf fold line
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-14, -148); ctx.quadraticCurveTo(-34, -138 + wave, -46, -104 + wave); ctx.stroke();
+    // head: masked face (balaclava, per the sheet) — only the eyes show
+    ctx.fillStyle = flash ? '#ffffff' : '#1a1a1a';
     ctx.beginPath(); ctx.arc(2, -172, 13, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
-    // hat: wide brim + dome
+    // hat shadow over the upper face
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.arc(2, -172, 13, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    // eyes visible under the brim
+    ctx.fillStyle = flash ? '#141414' : '#e8e4d8';
+    ctx.beginPath(); ctx.arc(-2, -170, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(7, -170, 1.8, 0, Math.PI * 2); ctx.fill();
+    // hat: wide brim (slightly tilted) + flat crown + red band
     ctx.fillStyle = flash ? '#e8e8e8' : '#1d1d1d';
-    ctx.beginPath(); ctx.ellipse(2, -182, 30, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.save();
+    ctx.translate(2, -182); ctx.rotate(-0.06);
+    ctx.beginPath(); ctx.ellipse(0, 0, 36, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
     ctx.beginPath();
-    ctx.moveTo(-13, -182); ctx.quadraticCurveTo(-11, -202, 2, -202);
-    ctx.quadraticCurveTo(15, -202, 13, -182);
+    ctx.moveTo(-13, -182); ctx.quadraticCurveTo(-11, -198, 2, -198);
+    ctx.quadraticCurveTo(15, -198, 13, -182);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+    // crown dent + highlight
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-2, -196); ctx.quadraticCurveTo(0, -190, 2, -184); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-9, -193); ctx.quadraticCurveTo(-6, -187, -4, -183); ctx.stroke();
     ctx.fillStyle = COLORS.red;
     ctx.fillRect(-13, -188, 26, 4);
+    ctx.fillStyle = flash ? '#fff' : '#e8a91c';
+    ctx.fillRect(-2, -188, 4, 4);
   } else {
     // KO: hat off, coat spread
     ctx.fillStyle = coat;
@@ -185,8 +335,11 @@ function drawVex(ctx, f, t) {
     ctx.moveTo(-20, -30); ctx.quadraticCurveTo(0, -46, 30, -28);
     ctx.lineTo(26, 6); ctx.lineTo(-26, 6);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e8d5b8';
+    ctx.fillStyle = '#1a1a1a';
     ctx.beginPath(); ctx.arc(38, -14, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e8e4d8';
+    ctx.beginPath(); ctx.arc(42, -16, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(48, -14, 1.8, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#1d1d1d';
     ctx.beginPath(); ctx.ellipse(58, -2, 26, 6, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = COLORS.red;
@@ -245,13 +398,13 @@ function drawVex(ctx, f, t) {
       drawPistol(ctx, hx + 4, hy, -0.1 * (1 - ext), 1);
       if (f.attack && f.attack.phase === 'active' && f.attack.key === 'light') {
         ctx.fillStyle = '#ffd98a';
-        ctx.beginPath(); ctx.arc(hx + 38, hy - 2, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(hx + 38, hy - 2, 20, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(hx + 38, hy - 2); ctx.lineTo(hx + 58, hy - 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(hx + 38, hy - 2); ctx.lineTo(hx + 72, hy - 2); ctx.stroke();
       }
-      // left arm relaxed
-      limb(ctx, -4, shY, -12, -108 + bob, 9, flash ? '#fff' : '#232323');
+      // (rear arm with the second revolver is drawn before the coat,
+      //  peeking out behind the back — see the body block above)
     }
   }
   ctx.restore();
@@ -270,12 +423,30 @@ function drawRuneGlyph(ctx, x, y, s, rot, color) {
   ctx.restore();
 }
 
+// faceted purple arcane shard (the "ARCANE SHARDS" inset on the sheet)
+function drawShard(ctx, x, y, s, rot, fill, edge) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -s); ctx.lineTo(s * 0.55, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.55, 0);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(0, s); ctx.stroke();
+  ctx.restore();
+}
+
 function drawUmbra(ctx, f, t) {
   const p = poseOf(f);
   const hover = Math.sin(t * 0.04) * 5;
   const bob = p.bob;
   ctx.save();
   ctx.translate(f.x, f.y + hover);
+  ctx.scale(1.28, 1.28);
   if (f.state === 'ko') {
     ctx.rotate(f.facing * Math.PI / 2 * 0.94);
     ctx.translate(0, -10);
@@ -289,43 +460,110 @@ function drawUmbra(ctx, f, t) {
   const robeDark = flash ? '#e8e8e8' : '#1a1428';
 
   if (f.state !== 'ko') {
-    // robe: bell shape with tattered hem
+    // far-side (rear) arm, drawn BEFORE the robe so the body hides it:
+    // only the pale clawed hand peeks out behind the back
+    if (f.state !== 'win' && f.state !== 'block' && !(f.attack && (f.attack.key === 'heavy' || f.attack.key === 'special'))) {
+      limb(ctx, -8, -138 + bob, -50, -92 + bob, 10, flash ? '#fff' : robe);
+      ctx.fillStyle = flash ? '#fff' : '#d8c8f0';
+      ctx.beginPath(); ctx.arc(-50, -92 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+    }
+    // robe: layered bell with a deep tattered hem
     ctx.fillStyle = robe;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(-20, -160);
-    ctx.quadraticCurveTo(-34, -110, -40, -58);
-    ctx.lineTo(-30, -34); ctx.lineTo(-18, -52); ctx.lineTo(-8, -32);
-    ctx.lineTo(2, -50); ctx.lineTo(12, -30); ctx.lineTo(22, -50);
-    ctx.lineTo(32, -34); ctx.lineTo(38, -58);
+    ctx.quadraticCurveTo(-34, -110, -46, -58);
+    ctx.lineTo(-34, -30); ctx.lineTo(-24, -50); ctx.lineTo(-14, -28);
+    ctx.lineTo(-4, -48); ctx.lineTo(4, -28); ctx.lineTo(14, -50);
+    ctx.lineTo(24, -30); ctx.lineTo(34, -52); ctx.lineTo(44, -58);
     ctx.quadraticCurveTo(32, -110, 20, -160);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    // robe folds
+    // centre front panel (slightly lighter, reads as layered cloth)
+    ctx.fillStyle = flash ? '#ffffff' : '#352a52';
+    ctx.beginPath();
+    ctx.moveTo(-10, -156); ctx.lineTo(10, -156);
+    ctx.quadraticCurveTo(14, -100, 12, -52);
+    ctx.lineTo(-12, -52);
+    ctx.quadraticCurveTo(-14, -100, -10, -156);
+    ctx.closePath(); ctx.fill();
+    // robe shading: dark left side, violet rim light on the right edge
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath();
+    ctx.moveTo(-20, -160);
+    ctx.quadraticCurveTo(-34, -110, -46, -58);
+    ctx.lineTo(-34, -30); ctx.lineTo(-24, -50);
+    ctx.quadraticCurveTo(-26, -100, -18, -158);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(183,140,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(20, -160);
+    ctx.quadraticCurveTo(32, -110, 44, -58);
+    ctx.stroke();
+    // deep fold lines
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-12, -150); ctx.quadraticCurveTo(-16, -100, -14, -50); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(10, -150); ctx.quadraticCurveTo(14, -100, 12, -50); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-14, -148); ctx.quadraticCurveTo(-20, -100, -18, -48); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14, -148); ctx.quadraticCurveTo(20, -100, 18, -48); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -150); ctx.quadraticCurveTo(2, -100, 0, -56); ctx.stroke();
+    // waist sash with a rune buckle
+    ctx.fillStyle = flash ? '#e8e8e8' : '#120d20';
+    ctx.fillRect(-26, -104, 52, 7);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(-26, -104, 52, 7);
+    drawRuneGlyph(ctx, 0, -100, 5, 0, flash ? '#fff' : COLORS.violetGlow);
+    // chest runes down the front
+    for (let i = 0; i < 3; i++) {
+      drawRuneGlyph(ctx, 0, -138 + i * 14, 4.5, 0, flash ? '#fff' : COLORS.violetGlow);
+    }
     // violet rune trim on the hem
     ctx.fillStyle = flash ? '#fff' : COLORS.violet;
     for (let i = -2; i <= 2; i++) {
       drawRuneGlyph(ctx, i * 13, -44, 5, 0, flash ? '#fff' : COLORS.violetGlow);
     }
-    // hood + void face
+    // high cowl collar behind the hood
+    ctx.fillStyle = robeDark;
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-22, -156); ctx.quadraticCurveTo(-14, -172, 0, -172);
+    ctx.quadraticCurveTo(14, -172, 22, -156);
+    ctx.lineTo(16, -146); ctx.lineTo(-16, -146);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // violet glow behind the hood
+    const hg = ctx.createRadialGradient(0, -176, 4, 0, -176, 46);
+    hg.addColorStop(0, 'rgba(139,61,255,0.28)');
+    hg.addColorStop(1, 'rgba(139,61,255,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(0, -176, 46, 0, Math.PI * 2); ctx.fill();
+    // hood: peaked tip sweeping back, per the sheet's side view
     ctx.fillStyle = robeDark;
     ctx.beginPath();
     ctx.moveTo(-18, -158);
-    ctx.quadraticCurveTo(-20, -196, 0, -202);
-    ctx.quadraticCurveTo(20, -196, 18, -158);
+    ctx.quadraticCurveTo(-24, -184, -16, -206);
+    ctx.quadraticCurveTo(-14, -212, -8, -208);
+    ctx.quadraticCurveTo(2, -202, 6, -194);
+    ctx.quadraticCurveTo(20, -188, 18, -158);
     ctx.quadraticCurveTo(0, -148, -18, -158);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+    // hood fold crease + rim light
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-12, -202); ctx.quadraticCurveTo(-14, -180, -14, -160); ctx.stroke();
+    ctx.strokeStyle = 'rgba(183,140,255,0.4)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(10, -196); ctx.quadraticCurveTo(16, -178, 16, -160); ctx.stroke();
+    // void face with an inner shadow ring
     ctx.fillStyle = '#050505';
     ctx.beginPath(); ctx.ellipse(1, -176, 11, 13, 0, 0, Math.PI * 2); ctx.fill();
-    // glowing violet eyes
+    ctx.strokeStyle = 'rgba(139,61,255,0.25)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(1, -176, 11, 13, 0, 0, Math.PI * 2); ctx.stroke();
+    // glowing violet eyes, slanted and menacing
     const eyeGlow = 0.7 + 0.3 * Math.sin(t * 0.07);
     ctx.fillStyle = `rgba(183,140,255,${eyeGlow})`;
-    ctx.beginPath(); ctx.ellipse(-4, -178, 3, 4.5, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(6, -178, 3, 4.5, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-4, -178, 3.5, 5, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6, -178, 3.5, 5, 0.35, 0, Math.PI * 2); ctx.fill();
+    // faint violet light spilling under the eyes
+    ctx.fillStyle = `rgba(139,61,255,${0.18 * eyeGlow})`;
+    ctx.beginPath(); ctx.ellipse(1, -166, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
     // orbiting runes
     const n = 6;
     for (let i = 0; i < n; i++) {
@@ -412,6 +650,33 @@ function drawUmbra(ctx, f, t) {
       const hx = shX + 16 + ext * 44;
       const hy = shY + 4 - ext * 14;
       limb(ctx, shX, shY, hx, hy, 10, flash ? '#fff' : robe);
+      // wide sleeve cuff at the casting wrist, per the sheet
+      ctx.fillStyle = flash ? '#fff' : robe;
+      ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hx - 14, hy - 11);
+      ctx.lineTo(hx + 2, hy - 9);
+      ctx.lineTo(hx + 4, hy + 9);
+      ctx.lineTo(hx - 14, hy + 11);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // clawed hand at the casting palm
+      ctx.fillStyle = flash ? '#fff' : '#d8c8f0';
+      ctx.beginPath(); ctx.arc(hx, hy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = flash ? '#fff' : '#d8c8f0';
+      ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(hx + 4, hy + i * 4);
+        ctx.quadraticCurveTo(hx + 14, hy + i * 5, hx + 20, hy + i * 7);
+        ctx.stroke();
+      }
+      // floating arcane shards around the casting hand, per the sheet
+      const shardDefs = [[18, -16, 9, 0.4], [28, 0, 6, -0.3], [10, -28, 6, 0.2], [-2, -20, 5, -0.5]];
+      shardDefs.forEach(([dx, dy, s, rot], i) => {
+        const by = Math.sin(t * 0.09 + i * 1.7) * 3;
+        drawShard(ctx, hx + dx, hy + dy + by, s, rot + Math.sin(t * 0.05 + i) * 0.2, flash ? '#fff' : '#b78cff', flash ? '#fff' : COLORS.violet);
+      });
       if (f.attack && f.attack.phase === 'active' && f.attack.key === 'light') {
         const bg = ctx.createRadialGradient(hx + 22, hy, 2, hx + 22, hy, 24);
         bg.addColorStop(0, '#ffffff');
@@ -423,7 +688,8 @@ function drawUmbra(ctx, f, t) {
         ctx.fillStyle = `rgba(183,140,255,${0.5 + 0.3 * Math.sin(t * 0.08)})`;
         ctx.beginPath(); ctx.arc(hx + 6, hy, 5, 0, Math.PI * 2); ctx.fill();
       }
-      limb(ctx, -8, shY, -20, -102 + bob, 10, flash ? '#fff' : robe);
+      // (rear arm is drawn before the robe, peeking out behind the back —
+      //  see the body block above)
     }
   }
   ctx.restore();
@@ -437,7 +703,7 @@ export function drawFighter(ctx, f, t) {
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.ellipse(f.x, groundY + 8, 52 * squash + 20, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(f.x, groundY + 8, 66 * squash + 26, 11, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   if (f.id === 'vex') drawVex(ctx, f, t);
@@ -490,8 +756,12 @@ function drawPortrait(ctx, x, y, id) {
   panel(ctx, x, y, 78, 78, '#1c1c1c');
   ctx.beginPath(); ctx.rect(x, y, 78, 78); ctx.clip();
   if (id === 'vex') {
-    ctx.fillStyle = '#e8d5b8';
+    // masked face, per the sheet — only the eyes show
+    ctx.fillStyle = '#1a1a1a';
     ctx.beginPath(); ctx.arc(x + 39, y + 46, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8e4d8';
+    ctx.beginPath(); ctx.arc(x + 32, y + 44, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 46, y + 44, 2.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#1d1d1d';
     ctx.beginPath(); ctx.ellipse(x + 39, y + 26, 38, 9, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x + 22, y + 26); ctx.quadraticCurveTo(x + 24, y + 2, x + 39, y + 2); ctx.quadraticCurveTo(x + 54, y + 2, x + 56, y + 26); ctx.closePath(); ctx.fill();
@@ -504,7 +774,7 @@ function drawPortrait(ctx, x, y, id) {
     ctx.beginPath(); ctx.arc(x + 70, y + 70, 5, 0, Math.PI * 2); ctx.fill();
   } else {
     ctx.fillStyle = '#1a1428';
-    ctx.beginPath(); ctx.moveTo(x + 12, y + 78); ctx.quadraticCurveTo(x + 10, y + 20, x + 39, y + 12); ctx.quadraticCurveTo(x + 68, y + 20, x + 66, y + 78); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 12, y + 78); ctx.quadraticCurveTo(x + 10, y + 22, x + 33, y + 8); ctx.lineTo(x + 39, y + 2); ctx.lineTo(x + 45, y + 8); ctx.quadraticCurveTo(x + 68, y + 22, x + 66, y + 78); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#050505';
     ctx.beginPath(); ctx.ellipse(x + 39, y + 42, 16, 19, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#b78cff';
@@ -544,9 +814,9 @@ function healthBar(ctx, x, y, w, pct, color, flip) {
 
 export function drawHUD(ctx, g) {
   const a = g.fighterA, b = g.fighterB;
-  // left: Vex
+  // left: Vex — compact bar, clear of the centre
   drawPortrait(ctx, 26, 22, a.id);
-  healthBar(ctx, 114, 26, 400, (a.hp / MAX_HP) * 100, COLORS.red, false);
+  healthBar(ctx, 114, 26, 320, (a.hp / MAX_HP) * 100, COLORS.red, false);
   ctx.fillStyle = '#fff';
   ctx.font = '900 26px "Arial Black", sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -570,9 +840,9 @@ export function drawHUD(ctx, g) {
   ctx.fillRect(280, 92, 30, 8); ctx.strokeRect(280, 92, 30, 8);
   ctx.fillRect(314, 92, 30, 8); ctx.strokeRect(314, 92, 30, 8);
 
-  // right: Umbra (mirrored)
+  // right: Umbra (mirrored) — anchored to the right edge, clear of the centre
   drawPortrait(ctx, W - 104, 22, b.id);
-  healthBar(ctx, W - 514, 26, 400, (b.hp / MAX_HP) * 100, COLORS.violet, true);
+  healthBar(ctx, W - 114, 26, 320, (b.hp / MAX_HP) * 100, COLORS.violet, true);
   ctx.fillStyle = '#fff';
   ctx.font = '900 26px "Arial Black", sans-serif';
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
@@ -593,9 +863,9 @@ export function drawHUD(ctx, g) {
   drawRuneGlyph(ctx, W - 300, 100, 9, 0.3, COLORS.violetGlow);
   drawRuneGlyph(ctx, W - 268, 100, 9, -0.3, COLORS.violetGlow);
 
-  // centre: round + timer
+  // centre: round + timer on its own second level, clear of the health bars
   ctx.save();
-  ctx.translate(W / 2, 18);
+  ctx.translate(W / 2, 148);
   ctx.fillStyle = '#141414';
   ctx.beginPath();
   ctx.moveTo(-72, 0); ctx.lineTo(72, 0); ctx.lineTo(60, 96); ctx.lineTo(-60, 96);
@@ -626,21 +896,32 @@ export function drawHUD(ctx, g) {
 
 // --- screens ------------------------------------------------------------------
 export function drawTitle(ctx, g, t, sel) {
-  // comic cover: big title, fighters posing, mode buttons
-  ctx.fillStyle = '#101010';
-  ctx.fillRect(0, 0, W, H);
-  // halftone sky
-  halftone(ctx, 0, 0, W, 320, 13, 3.4, 0.12);
-  // gold spotlight
-  const sp = ctx.createRadialGradient(640, 120, 20, 640, 120, 560);
-  sp.addColorStop(0, 'rgba(232,169,28,0.25)');
-  sp.addColorStop(1, 'rgba(232,169,28,0)');
-  ctx.fillStyle = sp;
-  ctx.fillRect(0, 0, W, H);
+  // comic cover: ann's three-panel triptych as the full-screen background.
+  // The fighters are already in the image — no code-drawn figures on top,
+  // or they would double. (This also retires the old title bug for good:
+  // the title no longer draws fighters, so no stale ko/flash state from a
+  // finished match can ever leak onto this screen.)
+  if (TITLE_BG_IMG.complete && TITLE_BG_IMG.naturalWidth) {
+    const s = Math.max(W / TITLE_BG_IMG.naturalWidth, H / TITLE_BG_IMG.naturalHeight);
+    const dw = TITLE_BG_IMG.naturalWidth * s;
+    const dh = TITLE_BG_IMG.naturalHeight * s;
+    ctx.drawImage(TITLE_BG_IMG, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  } else {
+    // Fallback while the image is still loading: dark background, no blank frame.
+    ctx.fillStyle = '#101010';
+    ctx.fillRect(0, 0, W, H);
+    halftone(ctx, 0, 0, W, 320, 13, 3.4, 0.12);
+  }
 
-  // fighters posing at the sides
-  drawFighter(ctx, { ...g.fighterA, x: 185, y: FLOOR }, t);
-  drawFighter(ctx, { ...g.fighterB, x: 1095, y: FLOOR - g.fighterB.def.hover }, t);
+  // Subtle dark scrim behind the bottom hints — the triptych's floor
+  // (banknotes, chest glow) is too busy and light for the small white text.
+  const scrim = ctx.createLinearGradient(0, 575, 0, 650);
+  scrim.addColorStop(0, 'rgba(0,0,0,0)');
+  scrim.addColorStop(0.33, 'rgba(0,0,0,0.5)');
+  scrim.addColorStop(0.67, 'rgba(0,0,0,0.5)');
+  scrim.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = scrim;
+  ctx.fillRect(0, 575, W, 75);
 
   outlineText(ctx, 'THE VAULT', 640, 150, 96, COLORS.paper, 12);
   outlineText(ctx, 'AN UNDERGROUND FIGHT FOR DIRTY MONEY', 640, 222, 22, COLORS.gold, 5);
@@ -999,7 +1280,7 @@ export function drawWinnerBanner(ctx, winner, t) {
   ctx.fillStyle = 'rgba(10,10,10,0.55)';
   ctx.fillRect(0, 0, W, H);
   const pop = Math.min(1, t / 14);
-  ctx.translate(640, 300);
+  ctx.translate(640, 220);
   ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
   ctx.rotate(-0.02);
   // starburst
@@ -1007,7 +1288,7 @@ export function drawWinnerBanner(ctx, winner, t) {
   ctx.beginPath();
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    const r = i % 2 === 0 ? 250 : 205;
+    const r = i % 2 === 0 ? 170 : 140;
     const px = Math.cos(a) * r, py = Math.sin(a) * r * 0.62;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
@@ -1027,182 +1308,92 @@ export function drawWinnerBanner(ctx, winner, t) {
 }
 
 export function drawEndingVex(ctx, t) {
-  // Cold night street: Vex walks out with the suitcase, gold light on his face.
+  // ann's reference art, pasted directly — Vex walking out with the
+  // suitcase into the cold night, gold light on his face, the crowd
+  // parting, full moon. Image is 1000x535, canvas is 1280x720: fit to
+  // width (scale 1.28, ~18px black bars top/bottom) so the whole art,
+  // including its outer frame, is preserved — no cropping into the art.
+  if (VEX_ENDING_IMG.complete && VEX_ENDING_IMG.naturalWidth) {
+    const s = W / VEX_ENDING_IMG.naturalWidth;
+    const dh = VEX_ENDING_IMG.naturalHeight * s;
+    const dy = (H - dh) / 2;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(VEX_ENDING_IMG, 0, dy, W, dh);
+    // The 5 text lines are baked into the image inside its black text box,
+    // so cover the box with a matching flat-black rect + the same thin
+    // cream border (the box is flat black, so the cover is invisible),
+    // then draw the lines in code — completely static, no tremble.
+    const b = VEX_ENDING_BOX;
+    const bx = b.x0 * s, bw = (b.x1 - b.x0) * s;
+    const by = b.y0 * s + dy, bh = (b.y1 - b.y0) * s;
+    ctx.fillStyle = '#0f0e11';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#d8cdb4';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+    const cx = (b.x0 + b.x1) / 2 * s;
+    ctx.fillStyle = COLORS.paper;
+    ctx.font = '700 27px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    VEX_ENDING_LINES.forEach((ln, i) => {
+      ctx.fillText(ln, cx, b.lineY[i] * s + dy);
+    });
+    // NOTE: no "Press any key" prompt drawn here — it is already baked
+    // into the image at the bottom; drawing it again would double it.
+    // Key handling is untouched (any key in 'ending' still goes to rematch).
+    return;
+  }
+  // Fallback while the image is still loading: dark background + caption,
+  // so the ending never shows a blank frame.
   ctx.fillStyle = '#0b0e1a';
   ctx.fillRect(0, 0, W, H);
-  // moon + buildings
-  ctx.fillStyle = '#e8e4d8';
-  ctx.beginPath(); ctx.arc(1152, 92, 44, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(232,228,216,0.15)';
-  ctx.beginPath(); ctx.arc(1152, 92, 68, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#14161f';
-  [60, 210, 380, 900, 1060, 1200].forEach((bx, i) => {
-    const bh = 180 + (i % 3) * 70;
-    ctx.fillRect(bx, 560 - bh, 120, bh);
-    ctx.fillStyle = 'rgba(255,179,71,0.5)';
-    for (let wy = 560 - bh + 24; wy < 520; wy += 44) {
-      if ((i + wy) % 3 === 0) ctx.fillRect(bx + 20 + (wy % 60), wy, 16, 20);
-    }
-    ctx.fillStyle = '#14161f';
-  });
-  // street
-  ctx.fillStyle = '#1e1e24';
-  ctx.fillRect(0, 560, W, 160);
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
-  ctx.fillRect(0, 560, W, 4);
-  // parting crowd silhouettes
-  ctx.fillStyle = '#050505';
-  for (let i = 0; i < 7; i++) {
-    const cx = 80 + i * 62;
-    ctx.beginPath(); ctx.arc(cx, 520, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(cx - 16, 520, 32, 60);
-  }
-  for (let i = 0; i < 6; i++) {
-    const cx = 950 + i * 58;
-    ctx.beginPath(); ctx.arc(cx, 520, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(cx - 16, 520, 32, 60);
-  }
-  // Vex walking away, coat billowing, suitcase in hand
-  ctx.save();
-  ctx.translate(640, 560);
-  ctx.fillStyle = '#232323';
-  ctx.strokeStyle = INK; ctx.lineWidth = 3.5;
-  const sway = Math.sin(t * 0.05) * 5;
-  ctx.beginPath();
-  ctx.moveTo(-16, -160);
-  ctx.quadraticCurveTo(-32 + sway, -110, -38 + sway, -44);
-  ctx.lineTo(30 + sway, -44);
-  ctx.quadraticCurveTo(24, -110, 16, -160);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#e8d5b8';
-  ctx.beginPath(); ctx.arc(0, -172, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#1d1d1d';
-  ctx.beginPath(); ctx.ellipse(0, -182, 30, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-13, -182); ctx.quadraticCurveTo(-11, -202, 0, -202); ctx.quadraticCurveTo(15, -202, 13, -182); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = COLORS.red;
-  ctx.fillRect(-13, -188, 26, 4);
-  // suitcase, opening with gold light
-  ctx.save();
-  ctx.translate(52, -52);
-  ctx.rotate(0.15);
-  ctx.fillStyle = '#3a2c14';
-  ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.rect(-30, -18, 60, 36); ctx.fill(); ctx.stroke();
-  ctx.restore();
-  const g = ctx.createRadialGradient(700, 500, 10, 700, 500, 190);
-  g.addColorStop(0, 'rgba(232,169,28,0.55)');
-  g.addColorStop(1, 'rgba(232,169,28,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(480, 300, 440, 300);
-  ctx.restore();
-
-  captionBox(ctx, 190, 40, 900, [
-    'Vex picks up the suitcase and walks out of The Vault,',
-    'through the parting crowd, into the cold night.',
-    'He opens it. Gold light falls on his face.',
-    'The debt is paid. He is free —',
-    'but this freedom was bought with someone else’s blood.',
-  ], 20);
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.font = '600 16px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('Press any key for rematch or title', 640, 690);
+  captionBox(ctx, 190, 40, 900, VEX_ENDING_LINES, 20);
 }
 
 export function drawEndingUmbra(ctx, t) {
-  // Wide perspective: a huge GREEN cauldron dominates the foreground,
-  // Umbra behind it, laughing, throwing ingredients in.
+  // ann's reference art, pasted directly — Umbra laughing behind the big
+  // green bubbling cauldron. Image is 1000x539, canvas is 1280x720: fit to
+  // width (scale 1.28, ~15px black bars top/bottom) so the whole art,
+  // including its outer frame, is preserved — no cropping into the art.
+  if (UMBRA_ENDING_IMG.complete && UMBRA_ENDING_IMG.naturalWidth) {
+    const s = W / UMBRA_ENDING_IMG.naturalWidth;
+    const dh = UMBRA_ENDING_IMG.naturalHeight * s;
+    const dy = (H - dh) / 2;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(UMBRA_ENDING_IMG, 0, dy, W, dh);
+    // The 5 text lines are baked into the image inside its black text box,
+    // so cover the box with a matching flat-black rect + the same thin
+    // cream border (the box is flat black, so the cover is invisible),
+    // then draw the lines in code — completely static, no tremble.
+    const b = UMBRA_ENDING_BOX;
+    const bx = b.x0 * s, bw = (b.x1 - b.x0) * s;
+    const by = b.y0 * s + dy, bh = (b.y1 - b.y0) * s;
+    ctx.fillStyle = '#0f0e11';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#d2c8af';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+    const cx = (b.x0 + b.x1) / 2 * s;
+    ctx.fillStyle = COLORS.paper;
+    ctx.font = '700 27px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    UMBRA_ENDING_LINES.forEach((ln, i) => {
+      ctx.fillText(ln, cx, b.lineY[i] * s + dy);
+    });
+    // NOTE: no "Press any key" prompt drawn here — it is already baked
+    // into the image at the bottom; drawing it again would double it.
+    // Key handling is untouched (any key in 'ending' still goes to rematch).
+    return;
+  }
+  // Fallback while the image is still loading: dark background + caption,
+  // so the ending never shows a blank frame.
   ctx.fillStyle = '#0d0a18';
   ctx.fillRect(0, 0, W, H);
-  // violet gloom + rune circle on the wall
-  const vg = ctx.createRadialGradient(640, 200, 20, 640, 200, 500);
-  vg.addColorStop(0, 'rgba(139,61,255,0.25)');
-  vg.addColorStop(1, 'rgba(139,61,255,0)');
-  ctx.fillStyle = vg;
-  ctx.fillRect(0, 0, W, H);
-  // Umbra behind the cauldron
-  ctx.save();
-  ctx.translate(640, 330);
-  ctx.fillStyle = '#1a1428';
-  ctx.strokeStyle = INK; ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-70, 60);
-  ctx.quadraticCurveTo(-80, -90, 0, -120);
-  ctx.quadraticCurveTo(80, -90, 70, 60);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#050505';
-  ctx.beginPath(); ctx.ellipse(0, -108, 26, 30, 0, 0, Math.PI * 2); ctx.fill();
-  // laughing open mouth
-  ctx.fillStyle = '#b78cff';
-  ctx.beginPath(); ctx.ellipse(-11, -112, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(11, -112, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#3c1258';
-  ctx.beginPath(); ctx.ellipse(0, -88, 10, 13, 0, 0, Math.PI * 2); ctx.fill();
-  // arms raised, throwing ingredients
-  ctx.strokeStyle = '#1a1428'; ctx.lineWidth = 16; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-40, -40); ctx.lineTo(-110, -120); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(40, -40); ctx.lineTo(110, -120); ctx.stroke();
-  ctx.restore();
-  // falling ingredients
-  for (let i = 0; i < 5; i++) {
-    const ix = 640 + Math.sin(t * 0.03 + i * 1.3) * 90;
-    const iy = 260 + ((t * 1.4 + i * 90) % 180);
-    ctx.fillStyle = i % 2 ? COLORS.violetGlow : COLORS.gold;
-    ctx.beginPath(); ctx.arc(ix, iy, 6, 0, Math.PI * 2); ctx.fill();
-  }
-  // the big GREEN cauldron, dominating the lower foreground
-  ctx.save();
-  ctx.translate(640, 640);
-  ctx.fillStyle = '#101010';
-  ctx.strokeStyle = INK; ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(-360, -120);
-  ctx.quadraticCurveTo(-380, 40, -220, 90);
-  ctx.lineTo(220, 90);
-  ctx.quadraticCurveTo(380, 40, 360, -120);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  // bubbling green surface
-  ctx.fillStyle = COLORS.green;
-  ctx.beginPath();
-  ctx.ellipse(0, -118, 350, 42, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
-  // bubbles
-  for (let i = 0; i < 14; i++) {
-    const bx = -300 + ((i * 53 + Math.sin(t * 0.05 + i) * 12) % 600);
-    const by = -118 - (Math.abs(Math.sin(t * 0.04 + i * 1.7)) * 26);
-    const br = 6 + (i % 4) * 4;
-    ctx.fillStyle = i % 3 === 0 ? '#8ff09a' : '#2a9c3a';
-    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2; ctx.stroke();
-  }
-  // something stirs inside
-  const stirX = Math.sin(t * 0.06) * 120;
-  ctx.fillStyle = '#0c3d14';
-  ctx.beginPath(); ctx.ellipse(stirX, -128, 34, 12, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#b78cff';
-  ctx.beginPath(); ctx.ellipse(stirX - 10, -132, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(stirX + 10, -132, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
-  // smoke rising
-  for (let i = 0; i < 6; i++) {
-    const sx = Math.sin(t * 0.02 + i * 1.1) * 40 + (i - 3) * 46;
-    const sy = -180 - ((t * 0.5 + i * 40) % 160);
-    ctx.fillStyle = `rgba(180,220,180,${0.25 - ((t * 0.5 + i * 40) % 160) / 640})`;
-    ctx.beginPath(); ctx.arc(sx, sy, 18 + i * 2, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-
-  captionBox(ctx, 190, 30, 900, [
-    'Behind the great green cauldron, Umbra laughs.',
-    'He throws the ingredients in, one by one.',
-    'Green bubbles rise. Something stirs inside.',
-    'He does not care who the potion could save.',
-    'He only wants to know whether it works.',
-  ], 20);
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.font = '600 16px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('Press any key for rematch or title', 640, 690);
+  captionBox(ctx, 190, 30, 900, UMBRA_ENDING_LINES, 20);
 }
 
 export function drawRematch(ctx, g, t, sel) {

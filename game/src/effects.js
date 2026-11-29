@@ -31,21 +31,21 @@ export class Effects {
     this.shake = 0; this.flash = 0; this.slowmo = 1;
   }
 
-  addShake(m) { this.shake = Math.min(18, this.shake + m); }
+  addShake(m) { this.shake = Math.min(24, this.shake + m); }
 
   spawnSparks(x, y, color, n = 14) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 2 + Math.random() * 7;
+      const sp = 3 + Math.random() * 8;
       this.particles.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5,
         life: 14 + Math.random() * 12, maxLife: 26,
-        size: 2 + Math.random() * 3.5,
+        size: 2.5 + Math.random() * 4,
         color: Math.random() < 0.4 ? '#ffffff' : color,
         kind: 'spark', rot: 0, vr: 0,
       });
     }
-    this.addShake(5);
+    this.addShake(9);
   }
 
   spawnBlockSpark(x, y, color) {
@@ -62,22 +62,22 @@ export class Effects {
   }
 
   spawnMuzzle(x, y, dir) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const a = (Math.random() - 0.5) * 0.9;
       const sp = 6 + Math.random() * 6;
       this.particles.push({
         x, y, vx: Math.cos(a) * sp * dir, vy: Math.sin(a) * sp,
         life: 5 + Math.random() * 4, maxLife: 9,
-        size: 3 + Math.random() * 3, color: i % 2 ? '#ffb347' : '#ffffff',
+        size: 4 + Math.random() * 4, color: i % 2 ? '#ffb347' : '#ffffff',
         kind: 'spark', rot: 0, vr: 0,
       });
     }
     // star flash
     this.particles.push({
       x, y, vx: 0, vy: 0, life: 4, maxLife: 4,
-      size: 26, color: '#ffd98a', kind: 'star', rot: 0, vr: 0,
+      size: 44, color: '#ffd98a', kind: 'star', rot: 0, vr: 0,
     });
-    this.addShake(2);
+    this.addShake(4);
   }
 
   spawnPoof(x, y, color) {
@@ -99,7 +99,7 @@ export class Effects {
     });
   }
 
-  spawnWord(x, y, text, color, size = 54) {
+  spawnWord(x, y, text, color, size = 84) {
     this.words.push({
       x, y, text, color, size,
       life: 26, maxLife: 26,
@@ -197,7 +197,7 @@ export class Effects {
       ctx.globalAlpha = Math.min(1, w.life / 8);
       ctx.font = `900 ${w.size}px "Arial Black", sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 8;
+      ctx.lineWidth = 10;
       ctx.strokeStyle = '#141414';
       ctx.strokeText(w.text, 0, 0);
       ctx.fillStyle = w.color === '#ffffff' ? COLORS.paper : w.color;

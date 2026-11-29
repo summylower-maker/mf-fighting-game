@@ -39,7 +39,7 @@ export const FIGHTERS = {
     accent: COLORS.red,
     walkSpeed: 4.7,
     jumpVel: -17.5,
-    width: 44,
+    width: 54,
     height: 188,
     hover: 0,               // feet on the ground
     moves: {
@@ -70,7 +70,7 @@ export const FIGHTERS = {
     accent: COLORS.violet,
     walkSpeed: 4.1,
     jumpVel: -16.5,
-    width: 46,
+    width: 56,
     height: 192,
     hover: 14,              // feet hover slightly off the ground
     moves: {

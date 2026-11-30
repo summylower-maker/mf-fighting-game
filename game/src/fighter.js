@@ -43,7 +43,8 @@ export class Fighter {
     this.state = 'idle';      // idle | walk | jump | block | attack | hit | dodge | ko | win
     this.stateT = 0;          // frames in current state
     this.attack = null;       // { key, move, t, phase, fired, shotsLeft, nextShot }
-    this.cooldowns = { special: 0 };
+    this.cooldowns = { special: 0, light: 0 };
+    this.counterT = 0;        // frames left of the post-dodge counter window
     this.hitstun = 0;
     this.invuln = 0;         // dodge invulnerability frames
     this.onGround = true;
@@ -67,7 +68,8 @@ export class Fighter {
     this.hp = MAX_HP;
     this.state = 'idle'; this.stateT = 0;
     this.attack = null;
-    this.cooldowns = { special: 0 };
+    this.cooldowns = { special: 0, light: 0 };
+    this.counterT = 0;
     this.hitstun = 0; this.invuln = 0;
     this.onGround = true; this.blocking = false;
     this.flash = 0; this.blinkT = 0;
@@ -115,7 +117,9 @@ export class Fighter {
     }
     const move = this.def.moves[key];
     if (!move) return false;
-    if (key === 'special' && this.cooldowns.special > 0) return false;
+    // v8: any move with a cooldown (light projectile, special) is gated by
+    // its own cooldown timer, so lights can't be spammed frame after frame.
+    if (move.cooldown > 0 && (this.cooldowns[key] || 0) > 0) return false;
     if (this.state === 'attack' || this.state === 'hit' || this.state === 'dodge' || this.state === 'ko') return false;
     this.attack = {
       key, move,
@@ -130,7 +134,7 @@ export class Fighter {
     this.state = 'attack';
     this.stateT = 0;
     this.vx = 0;
-    if (key === 'special') this.cooldowns.special = move.cooldown;
+    if (move.cooldown > 0) this.cooldowns[key] = move.cooldown;
     return true;
   }
 
@@ -148,7 +152,10 @@ export class Fighter {
     this.stateT++;
     if (this.flash > 0) this.flash--;
     if (this.invuln > 0) this.invuln--;
-    if (this.cooldowns.special > 0) this.cooldowns.special--;
+    for (const k of Object.keys(this.cooldowns)) {
+      if (this.cooldowns[k] > 0) this.cooldowns[k]--;
+    }
+    if (this.counterT > 0) this.counterT--;
     if (this.blinkT > 0) this.blinkT--;
     // combo window: if no hit lands for a while, the combo lapses
     if (this.combo > 0) {
@@ -260,10 +267,13 @@ export class Fighter {
       : elapsed < phaseEnd ? 'active' : 'recovery';
 
     // super intro: one big announcement the moment the super starts —
-    // the name, a flash and a shake, so both players see it coming
+    // the name, a flash and a shake, so both players see it coming.
+    // v8: a second, centre-screen banner too — the telegraph must be
+    // unmissable before the super fires.
     if (a.key === 'super' && !a.introDone) {
       a.introDone = true;
       world.fx.spawnWord(this.x, this.y - 300, a.move.name + '!', this.color, 58);
+      world.fx.spawnWord(640, 190, a.move.name + '!', '#ffffff', 64);
       world.fx.spawnSuperBurst(this.x + this.facing * 40, this.y - 140, this.color);
       world.fx.flash = 0.7;
       world.fx.addShake(16);
@@ -290,6 +300,16 @@ export class Fighter {
     }
   }
 
+  // Damage for this attack, with the post-dodge counter bonus applied.
+  // Consumes the counter window on the first attack thrown inside it.
+  _counterDmg(base) {
+    if (this.counterT > 0) {
+      this.counterT = 0;
+      return Math.round(base * 1.5);
+    }
+    return base;
+  }
+
   _fire(world, a) {
     const m = a.move;
     if (m.kind === 'melee') {
@@ -300,7 +320,7 @@ export class Fighter {
       const dx = Math.abs(opp.x - this.x);
       const inFront = (opp.x - this.x) * this.facing > -10;
       if (dx < reach && inFront && Math.abs(opp.y - this.y) < 150) {
-        const res = opp.takeHit({ dmg: m.dmg, chip: m.chip, knock: m.knock, hitstop: m.hitstop, fromX: this.x, word: null }, world);
+        const res = opp.takeHit({ dmg: this._counterDmg(m.dmg), chip: m.chip, knock: m.knock, hitstop: m.hitstop, fromX: this.x, word: null }, world);
         this.onLandedHit(res);
         world.fx.spawnSparks(opp.x - this.facing * 20, opp.y - 110, this.color, 16);
         world.audio.hit(true);
@@ -316,7 +336,7 @@ export class Fighter {
     const mz = this.muzzle();
     const kind = m.projKind || (this.def.id === 'vex' ? 'shot' : (m.big ? 'meteor' : 'bolt'));
     const pr = new Projectile(
-      this, mz.x, mz.y, this.facing * m.projSpeed, m.dmg, m.chip, m.projSize, kind, m.big,
+      this, mz.x, mz.y, this.facing * m.projSpeed, this._counterDmg(m.dmg), m.chip, m.projSize, kind, m.big,
     );
     if (a && a.key === 'super') pr.super = true;
     world.spawnProjectile(pr);
@@ -337,7 +357,16 @@ export class Fighter {
 
   // --- taking a hit -------------------------------------------------------
   takeHit(atk, world) {
-    if (this.state === 'ko' || this.invuln > 0) return 'miss';
+    if (this.state === 'ko' || this.invuln > 0) {
+      // v8: a hit dodged clean through invulnerability opens a brief
+      // counter window — the next attack thrown within ~60 frames hits
+      // 50% harder. Dodging should pay, not just avoid damage.
+      if (this.invuln > 0 && this.state !== 'ko') {
+        this.counterT = 60;
+        world.fx.spawnWord(this.x, this.y - 260, 'COUNTER!', this.color, 44);
+      }
+      return 'miss';
+    }
     const fromLeft = atk.fromX < this.x;
     const facingAttacker = (fromLeft && this.facing === -1) || (!fromLeft && this.facing === 1);
     if (this.blocking && facingAttacker && this.onGround) {

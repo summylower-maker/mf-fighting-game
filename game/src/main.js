@@ -353,8 +353,18 @@ class Game {
     const a = this.fighterA, b = this.fighterB;
     const worldA = this._worldFor(a, b);
     const worldB = this._worldFor(b, a);
-    a.update(inpA, worldA);
-    b.update(inpB, worldB);
+    // v8 balance: alternate which fighter updates first each round
+    // (odd rounds A first, even rounds B first). Updating fighterA first
+    // every frame gave the left side a systematic edge — its attacks
+    // spawned first and could cancel the opponent's attack via hitstun
+    // before the opponent's update ran.
+    if (this.round % 2 === 1) {
+      a.update(inpA, worldA);
+      b.update(inpB, worldB);
+    } else {
+      b.update(inpB, worldB);
+      a.update(inpA, worldA);
+    }
     // projectiles
     for (const pr of this.projectiles) pr.update();
     for (const pr of this.projectiles) {

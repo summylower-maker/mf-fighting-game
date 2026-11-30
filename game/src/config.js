@@ -47,30 +47,31 @@ export const FIGHTERS = {
     moves: {
       light: {
         name: 'DOUBLE-TAP SHOT', kind: 'projectile', dmg: 6,
-        startup: 6, active: 3, recovery: 13, cooldown: 0,
-        projSpeed: 17, projSize: 7, chip: 1, range: 560, hitstop: 0,
+        startup: 6, active: 3, recovery: 13, cooldown: 30,
+        projSpeed: 17, projSize: 7, chip: 2, range: 560, hitstop: 0,
       },
       heavy: {
-        name: 'PISTOL WHIP', kind: 'melee', dmg: 11,
-        startup: 9, active: 5, recovery: 17, cooldown: 0,
-        range: 82, knock: 8, chip: 2, hitstop: 1,
+        name: 'PISTOL WHIP', kind: 'melee', dmg: 16,
+        startup: 9, active: 5, recovery: 15, cooldown: 0,
+        range: 95, knock: 8, chip: 3, hitstop: 1,
       },
       special: {
         name: 'FAN THE HAMMER', kind: 'burst', dmg: 5,
-        startup: 12, active: 30, recovery: 24, cooldown: 420,
-        shots: 5, shotEvery: 6, projSpeed: 19, projSize: 7, chip: 1,
+        startup: 12, active: 30, recovery: 24, cooldown: 540,
+        shots: 4, shotEvery: 8, projSpeed: 19, projSize: 7, chip: 1,
         range: 560, hitstop: 1,
       },
       // Super: press the special key (H) while the meter is full.
-      // A rapid revolver barrage — nine shots, big red/gold flashes.
+      // A rapid revolver barrage — shots are spaced out (v8) with a longer
+      // startup so the barrage is dodgeable between shots.
       super: {
-        name: 'DEADEYE BARRAGE', kind: 'burst', dmg: 6,
-        startup: 18, active: 36, recovery: 30, cooldown: 0,
-        shots: 8, shotEvery: 4, projSpeed: 22, projSize: 8, chip: 2,
+        name: 'DEADEYE BARRAGE', kind: 'burst', dmg: 5,
+        startup: 24, active: 36, recovery: 30, cooldown: 0,
+        shots: 8, shotEvery: 6, projSpeed: 22, projSize: 8, chip: 3,
         range: 700, hitstop: 1, projKind: 'shot',
       },
     },
-    dodge: { kind: 'roll', dist: 165, time: 20, invuln: 14 },
+    dodge: { kind: 'roll', dist: 165, time: 20, invuln: 16 },
   },
   umbra: {
     id: 'umbra',
@@ -86,30 +87,31 @@ export const FIGHTERS = {
     moves: {
       light: {
         name: 'ARCANE BOLT', kind: 'projectile', dmg: 7,
-        startup: 10, active: 3, recovery: 16, cooldown: 0,
-        projSpeed: 11, projSize: 11, chip: 1, range: 700, hitstop: 0,
+        startup: 10, active: 3, recovery: 16, cooldown: 38,
+        projSpeed: 13, projSize: 11, chip: 2, range: 700, hitstop: 0,
       },
       heavy: {
-        name: 'MAGIC CLAW', kind: 'melee', dmg: 12,
-        startup: 11, active: 5, recovery: 19, cooldown: 0,
-        range: 88, knock: 9, chip: 2, hitstop: 1,
+        name: 'MAGIC CLAW', kind: 'melee', dmg: 17,
+        startup: 11, active: 5, recovery: 16, cooldown: 0,
+        range: 100, knock: 9, chip: 3, hitstop: 1,
       },
       special: {
         name: 'METEOR FIREBALL', kind: 'projectile', dmg: 22,
-        startup: 20, active: 3, recovery: 30, cooldown: 480,
-        projSpeed: 4.5, projSize: 26, chip: 4, range: 900, hitstop: 2,
+        startup: 16, active: 3, recovery: 30, cooldown: 480,
+        projSpeed: 10, projSize: 26, chip: 5, range: 900, hitstop: 2,
         big: true,
       },
       // Super: press the special key (;) while the meter is full.
-      // One huge, slow violet rune orb — dodge it or block it, it hurts.
+      // One huge violet rune orb — v8: much faster, bigger hitbox and
+      // harder-hitting, so it lands about as often as Vex's barrage.
       super: {
-        name: 'VOID CATACLYSM', kind: 'projectile', dmg: 30,
-        startup: 24, active: 3, recovery: 34, cooldown: 0,
-        projSpeed: 6, projSize: 30, chip: 5, range: 900, hitstop: 2,
+        name: 'VOID CATACLYSM', kind: 'projectile', dmg: 44,
+        startup: 20, active: 3, recovery: 34, cooldown: 0,
+        projSpeed: 14, projSize: 40, chip: 6, range: 900, hitstop: 2,
         big: true, projKind: 'void',
       },
     },
-    dodge: { kind: 'blink', dist: 185, time: 14, invuln: 12 },
+    dodge: { kind: 'blink', dist: 185, time: 14, invuln: 14 },
   },
 };
 

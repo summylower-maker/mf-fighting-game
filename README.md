@@ -20,13 +20,13 @@ winner takes all.
 - **VEX** — a gunslinger in a long coat and wide-brim hat, red scarf, two
   short pistols. He owes a debt that must be paid tonight. Quick double-tap
   shots, a close pistol-whip, a rolling dodge, a "fan the hammer" burst,
-  and a DEADEYE BARRAGE super — a nine-shot revolver barrage — when his
-  super meter is full.
+  and a DEADEYE BARRAGE super — a spaced-out revolver barrage with a
+  clear telegraph — when his super meter is full.
 - **UMBRA** — a hooded dark sorcerer wreathed in violet runes, feet hovering
   off the ground. He needs the prize money for mysterious potion
   ingredients. Long-range arcane bolts, a close magic-claw swipe, a blink
-  teleport dodge, a big slow meteor fireball, and a VOID CATACLYSM super —
-  one huge slow rune orb — when his super meter is full.
+  teleport dodge, a fast meteor fireball, and a VOID CATACLYSM super —
+  one huge fast rune orb — when his super meter is full.
 
 Comic-book / graphic-novel style: black and white dominant with red, gold,
 violet and green accents, bold panel borders, halftone dots, and big impact

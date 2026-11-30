@@ -1410,23 +1410,41 @@ export function drawWinnerBanner(ctx, winner, t) {
   ctx.translate(640, 220);
   ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
   ctx.rotate(-0.02);
-  // starburst
+  // starburst — bigger, so the bigger WINNER fits with room to spare
   ctx.fillStyle = COLORS.gold;
   ctx.beginPath();
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    const r = i % 2 === 0 ? 170 : 140;
+    const r = i % 2 === 0 ? 300 : 245;
     const px = Math.cos(a) * r, py = Math.sin(a) * r * 0.62;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke();
-  outlineText(ctx, 'WINNER', 0, -66, 52, '#141414', 7);
-  outlineText(ctx, winner.name, 0, 6, 84, winner.color, 12);
+  ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke();
+  // WINNER — the biggest, heaviest word on the screen: strong red letters
+  // with a thick clean WHITE outline (描白边) and a hard drop shadow, so it
+  // pops against both the yellow starburst and the dark money-rain
+  // background. Red on gold with a white edge is the classic comic-book
+  // look and reads at a glance. It must stay clearly larger than the
+  // fighter name below it.
+  ctx.font = '900 90px "Arial Black", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 8;
+  ctx.lineWidth = 18;
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeText('WINNER', 0, -64);
+  ctx.fillStyle = COLORS.red;
+  ctx.fillText('WINNER', 0, -64);
+  ctx.shadowColor = 'transparent';
+  ctx.shadowOffsetY = 0;
+  outlineText(ctx, winner.name, 0, 24, 66, winner.color, 10);
   ctx.fillStyle = '#141414';
   ctx.font = '700 20px "Arial Black", sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(winner.def.title, 0, 66);
+  ctx.fillText(winner.def.title, 0, 76);
   ctx.restore();
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = '600 17px Georgia, serif';

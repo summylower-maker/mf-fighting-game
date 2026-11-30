@@ -352,8 +352,11 @@ class Game {
           { dmg: pr.dmg, chip: pr.chip, knock: pr.big ? 12 : 6, hitstop: pr.big ? 2 : 0, fromX: pr.owner.x, word: null },
           this._worldFor(target, pr.owner),
         );
+        // the shooter's combo and super meter update on every connect
+        pr.owner.onLandedHit(res, !!pr.super);
         if (res === 'hit' || res === 'ko') {
           this.fx.spawnSparks(pr.x, pr.y, pr.owner.color, pr.big ? 26 : 14);
+          if (pr.super) { this.fx.addShake(6); this.fx.spawnSparks(pr.x, pr.y, '#ffd98a', 10); }
           if (pr.big) { this.fx.addShake(14); this.fx.flash = 0.5; }
           if (this.t - this.lastHitWord > 14) {
             this.fx.spawnWord(pr.x, pr.y - 92, HIT_WORDS[Math.floor(Math.random() * HIT_WORDS.length)], pr.owner.color);

@@ -90,6 +90,15 @@ export class AudioEngine {
     this._noise(t, 0.5, 0.22, 500);
   }
 
+  super() { // super activation: rising sting + deep boom
+    if (!this.ok) return;
+    const t = this._now();
+    this._osc('sawtooth', 110, t, 0.35, 0.2, 660);
+    this._osc('square', 440, t + 0.05, 0.3, 0.1, 880);
+    this._noise(t + 0.28, 0.5, 0.4, 300);
+    this._osc('sine', 90, t + 0.28, 0.55, 0.4, 38);
+  }
+
   hit(heavy) { // impact thud + crunch
     if (!this.ok) return;
     const t = this._now();

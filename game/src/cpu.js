@@ -48,7 +48,13 @@ export class CPU {
       const oppClose = dist < 260;
 
       // react to an incoming attack: block or dodge
-      if (oppAttacking && oppClose) {
+      // an incoming SUPER gets extra respect — block or dodge it more often
+      const oppSuper = opp.state === 'attack' && opp.attack && opp.attack.key === 'super' && opp.attack.phase === 'startup';
+      if (oppSuper && oppClose) {
+        if (r < 0.5) { this.plan = 'block'; this.planT = 18 + Math.floor(this._rand() * 12); }
+        else if (r < 0.72) { this.plan = 'dodge'; this.planT = 4; }
+        else this.plan = 'retreat';
+      } else if (oppAttacking && oppClose) {
         if (r < 0.34) { this.plan = 'block'; this.planT = 14 + Math.floor(this._rand() * 14); }
         else if (r < 0.48) { this.plan = 'dodge'; this.planT = 4; }
         else this.plan = 'retreat';
@@ -68,6 +74,11 @@ export class CPU {
       }
       // special when ready and the moment is right
       if (me.cooldowns.special <= 0 && dist > 120 && dist < 620 && this._rand() < 0.3) {
+        this.plan = 'special';
+      }
+      // super when the meter is full: worth using, but sparingly and only
+      // in range — the meter takes a whole exchange to fill, so no spam
+      if (me.meter >= 100 && dist > 100 && dist < 640 && this._rand() < 0.5) {
         this.plan = 'special';
       }
     }

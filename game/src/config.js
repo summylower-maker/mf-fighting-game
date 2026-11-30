@@ -10,6 +10,8 @@ export const JUMP_VEL = -17.5;
 export const ROUND_TIME = 60;      // seconds per round
 export const MAX_HP = 100;
 export const ROUNDS_TO_WIN = 2;    // best of 3
+export const SUPER_MAX = 100;      // super meter fills 0..100
+export const COMBO_WINDOW = 90;    // frames a combo stays alive between hits
 
 export const COLORS = {
   ink: '#141414',
@@ -59,6 +61,14 @@ export const FIGHTERS = {
         shots: 5, shotEvery: 6, projSpeed: 19, projSize: 7, chip: 1,
         range: 560, hitstop: 1,
       },
+      // Super: press the special key (H) while the meter is full.
+      // A rapid revolver barrage — nine shots, big red/gold flashes.
+      super: {
+        name: 'DEADEYE BARRAGE', kind: 'burst', dmg: 6,
+        startup: 18, active: 36, recovery: 30, cooldown: 0,
+        shots: 8, shotEvery: 4, projSpeed: 22, projSize: 8, chip: 2,
+        range: 700, hitstop: 1, projKind: 'shot',
+      },
     },
     dodge: { kind: 'roll', dist: 165, time: 20, invuln: 14 },
   },
@@ -89,6 +99,14 @@ export const FIGHTERS = {
         startup: 20, active: 3, recovery: 30, cooldown: 480,
         projSpeed: 4.5, projSize: 26, chip: 4, range: 900, hitstop: 2,
         big: true,
+      },
+      // Super: press the special key (;) while the meter is full.
+      // One huge, slow violet rune orb — dodge it or block it, it hurts.
+      super: {
+        name: 'VOID CATACLYSM', kind: 'projectile', dmg: 30,
+        startup: 24, active: 3, recovery: 34, cooldown: 0,
+        projSpeed: 6, projSize: 30, chip: 5, range: 900, hitstop: 2,
+        big: true, projKind: 'void',
       },
     },
     dodge: { kind: 'blink', dist: 185, time: 14, invuln: 12 },

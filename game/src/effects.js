@@ -3,7 +3,7 @@
 
 import { W, H, FLOOR, COLORS } from './config.js';
 
-export function mulberry32(seed) {
+export function mulberry32fx(seed) {
   return function () {
     seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -61,6 +61,29 @@ export class Effects {
     this.addShake(2);
   }
 
+  // Super activation burst: a radial spray of sparks plus an expanding ring.
+  spawnSuperBurst(x, y, color) {
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      const sp = 5 + Math.random() * 7;
+      this.particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 18 + Math.random() * 10, maxLife: 28,
+        size: 3 + Math.random() * 4,
+        color: Math.random() < 0.5 ? '#ffffff' : color,
+        kind: 'spark', rot: 0, vr: 0,
+      });
+    }
+    this.particles.push({
+      x, y, vx: 0, vy: 0, life: 18, maxLife: 18,
+      size: 130, color, kind: 'ring', rot: 0, vr: 0,
+    });
+    this.particles.push({
+      x, y, vx: 0, vy: 0, life: 5, maxLife: 5,
+      size: 60, color: '#ffd98a', kind: 'star', rot: 0, vr: 0,
+    });
+  }
+
   spawnMuzzle(x, y, dir) {
     for (let i = 0; i < 10; i++) {
       const a = (Math.random() - 0.5) * 0.9;
@@ -109,7 +132,7 @@ export class Effects {
 
   startMoneyRain(n = 70) {
     this.moneyActive = true;
-    const rng = mulberry32(99);
+    const rng = mulberry32fx(99);
     for (let i = 0; i < n; i++) {
       this.money.push({
         x: rng() * W, y: -40 - rng() * 500,
@@ -183,6 +206,15 @@ export class Effects {
         ctx.strokeStyle = p.color;
         ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, -0.9, 0.9); ctx.stroke();
+        ctx.restore();
+      } else if (p.kind === 'ring') {
+        // expanding shockwave ring, growing as it fades
+        const prog = 1 - p.life / p.maxLife;
+        ctx.save();
+        ctx.globalAlpha = a * 0.9;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 6 * (1 - prog) + 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 12 + prog * p.size, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
     }

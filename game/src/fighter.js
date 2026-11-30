@@ -1,7 +1,7 @@
 // fighter.js — fighter state machine, physics, attacks, projectiles,
 // health and blocking. Rendering lives in render.js; AI lives in cpu.js.
 
-import { FLOOR, GRAVITY, WALK_SPEED, MAX_HP } from './config.js';
+import { FLOOR, GRAVITY, WALK_SPEED, MAX_HP, SUPER_MAX, COMBO_WINDOW } from './config.js';
 
 let PROJ_ID = 0;
 
@@ -54,6 +54,9 @@ export class Fighter {
     this.dodgeDir = 1;
     this.dodgeFrom = 0; this.dodgeTo = 0;
     this.blinkT = 0;          // blink fade
+    this.meter = 0;           // super meter 0..SUPER_MAX
+    this.combo = 0;           // consecutive hits landed (as the attacker)
+    this.comboT = 0;          // frames since the last combo hit landed
   }
 
   reset(x, facing) {
@@ -67,6 +70,7 @@ export class Fighter {
     this.hitstun = 0; this.invuln = 0;
     this.onGround = true; this.blocking = false;
     this.flash = 0; this.blinkT = 0;
+    this.meter = 0; this.combo = 0; this.comboT = 0;
   }
 
   get busy() {
@@ -74,11 +78,39 @@ export class Fighter {
            this.state === 'dodge' || this.state === 'ko' || this.state === 'win';
   }
 
+  get superReady() { return this.meter >= SUPER_MAX; }
+
+  addMeter(n) {
+    this.meter = Math.max(0, Math.min(SUPER_MAX, this.meter + n));
+  }
+
+  // Called by the attacker when one of its hits connects.
+  // res: 'hit' | 'ko' | 'blocked' | 'miss' (from takeHit).
+  // isSuper: the hit came from a super — it builds the combo but does
+  // not refill the meter, or one super would pay for the next.
+  onLandedHit(res, isSuper = false) {
+    if (res === 'hit' || res === 'ko') {
+      // consecutive hits inside the window extend the combo; combo hits
+      // build the super meter faster than single hits
+      this.combo = this.comboT <= COMBO_WINDOW ? this.combo + 1 : 1;
+      this.comboT = 0;
+      if (!isSuper) this.addMeter(9 + Math.min(this.combo, 6));
+    } else if (res === 'blocked') {
+      this.addMeter(isSuper ? 1 : 3);
+    }
+  }
+
   get width() { return this.def.width; }
   get height() { return this.def.height; }
 
   // --- attack lifecycle -------------------------------------------------
   startAttack(key) {
+    // Super: pressing the special key while the meter is full unleashes
+    // the super instead of the normal special. One scheme, both fighters.
+    if (key === 'special' && this.meter >= SUPER_MAX && this.def.moves.super) {
+      key = 'super';
+      this.meter = 0;
+    }
     const move = this.def.moves[key];
     if (!move) return false;
     if (key === 'special' && this.cooldowns.special > 0) return false;
@@ -91,6 +123,7 @@ export class Fighter {
       fired: false,
       shotsLeft: move.shots || 0,
       nextShot: 0,
+      introDone: false,
     };
     this.state = 'attack';
     this.stateT = 0;
@@ -115,6 +148,11 @@ export class Fighter {
     if (this.invuln > 0) this.invuln--;
     if (this.cooldowns.special > 0) this.cooldowns.special--;
     if (this.blinkT > 0) this.blinkT--;
+    // combo window: if no hit lands for a while, the combo lapses
+    if (this.combo > 0) {
+      this.comboT++;
+      if (this.comboT > COMBO_WINDOW) { this.combo = 0; this.comboT = 0; }
+    }
 
     if (this.state === 'ko' || this.state === 'win') {
       this._physics();
@@ -219,12 +257,23 @@ export class Fighter {
     a.phase = elapsed < a.move.startup ? 'startup'
       : elapsed < phaseEnd ? 'active' : 'recovery';
 
+    // super intro: one big announcement the moment the super starts —
+    // the name, a flash and a shake, so both players see it coming
+    if (a.key === 'super' && !a.introDone) {
+      a.introDone = true;
+      world.fx.spawnWord(this.x, this.y - 300, a.move.name + '!', this.color, 58);
+      world.fx.spawnSuperBurst(this.x + this.facing * 40, this.y - 140, this.color);
+      world.fx.flash = 0.7;
+      world.fx.addShake(16);
+      world.audio.super();
+    }
+
     if (a.phase === 'active' && !a.fired) {
       a.fired = true;
       this._fire(world, a);
     }
-    // burst special: extra shots during the active window
-    if (a.key === 'special' && a.move.kind === 'burst' && a.shotsLeft > 0) {
+    // burst moves: extra shots during the active window (special and super)
+    if (a.move.kind === 'burst' && a.shotsLeft > 0) {
       a.nextShot--;
       if (a.nextShot <= 0 && a.phase === 'active') {
         a.nextShot = a.move.shotEvery;
@@ -249,7 +298,8 @@ export class Fighter {
       const dx = Math.abs(opp.x - this.x);
       const inFront = (opp.x - this.x) * this.facing > -10;
       if (dx < reach && inFront && Math.abs(opp.y - this.y) < 150) {
-        opp.takeHit({ dmg: m.dmg, chip: m.chip, knock: m.knock, hitstop: m.hitstop, fromX: this.x, word: null }, world);
+        const res = opp.takeHit({ dmg: m.dmg, chip: m.chip, knock: m.knock, hitstop: m.hitstop, fromX: this.x, word: null }, world);
+        this.onLandedHit(res);
         world.fx.spawnSparks(opp.x - this.facing * 20, opp.y - 110, this.color, 16);
         world.audio.hit(true);
       } else {
@@ -262,16 +312,22 @@ export class Fighter {
 
   _fireProjectile(world, m, a) {
     const mz = this.muzzle();
-    const kind = this.def.id === 'vex' ? 'shot' : (m.big ? 'meteor' : 'bolt');
-    world.spawnProjectile(new Projectile(
+    const kind = m.projKind || (this.def.id === 'vex' ? 'shot' : (m.big ? 'meteor' : 'bolt'));
+    const pr = new Projectile(
       this, mz.x, mz.y, this.facing * m.projSpeed, m.dmg, m.chip, m.projSize, kind, m.big,
-    ));
+    );
+    if (a && a.key === 'super') pr.super = true;
+    world.spawnProjectile(pr);
     if (kind === 'shot') {
       world.audio.shot();
       world.fx.spawnMuzzle(mz.x, mz.y, this.facing);
     } else if (kind === 'meteor') {
       world.audio.meteor();
       world.fx.spawnSparks(mz.x, mz.y, this.color, 20);
+    } else if (kind === 'void') {
+      world.audio.meteor();
+      world.fx.spawnSparks(mz.x, mz.y, this.color, 26);
+      world.fx.addShake(6);
     } else {
       world.audio.bolt();
     }
@@ -285,6 +341,8 @@ export class Fighter {
     if (this.blocking && facingAttacker && this.onGround) {
       this.hp = Math.max(1, this.hp - atk.chip);
       this.vx = (fromLeft ? 1 : -1) * 2.5;
+      // blocking builds a little meter — and the attacker's combo is untouched
+      this.addMeter(3);
       world.fx.spawnBlockSpark(this.x + (fromLeft ? -28 : 28), this.y - 110, this.color);
       world.audio.block();
       return 'blocked';
@@ -293,6 +351,9 @@ export class Fighter {
     this.flash = 5;
     this.blocking = false;
     this.attack = null;
+    // getting hit breaks your own combo and builds a little meter back
+    this.combo = 0; this.comboT = 0;
+    this.addMeter(4);
     this.vx = (fromLeft ? 1 : -1) * (atk.knock || 5);
     if (this.hp <= 0) {
       this.state = 'ko';

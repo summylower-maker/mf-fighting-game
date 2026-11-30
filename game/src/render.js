@@ -1,7 +1,7 @@
 // render.js — all drawing: fighters, HUD, portraits, comic panels,
 // cutscenes, endings, banners. Game logic lives elsewhere.
 
-import { W, H, FLOOR, COLORS, MAX_HP, ROUND_TIME } from './config.js';
+import { W, H, FLOOR, COLORS, MAX_HP, ROUND_TIME, SUPER_MAX } from './config.js';
 import { halftone } from './arena.js';
 
 const INK = '#141414';
@@ -91,15 +91,32 @@ function captionBox(ctx, x, y, w, lines, size = 21) {
 }
 
 // --- fighter poses ----------------------------------------------------------
-function poseOf(f) {
+function poseOf(f, t) {
   // Returns pose params derived from fighter state.
-  const p = { lean: 0, armExt: 0, armUp: 0, crouch: 0, bob: 0, roll: 0, fade: 1 };
-  const t = f.stateT;
-  if (f.state === 'idle' || f.state === 'walk') {
-    p.bob = Math.sin((f.walkPhase || t * 0.06)) * (f.state === 'walk' ? 3 : 1.5);
+  // t is the global frame counter (continuous), f.stateT resets per state.
+  const p = { lean: 0, armExt: 0, armUp: 0, crouch: 0, bob: 0, roll: 0, fade: 1, breath: 0, sway: 0, swing: 0, superGlow: 0 };
+  const st = f.stateT;
+  if (f.state === 'idle') {
+    // breathing: chest rises and falls, a slow sway — alive even standing still
+    p.breath = Math.sin(t * 0.055);
+    p.bob = p.breath * 2;
+    p.sway = Math.sin(t * 0.033) * 0.012;
+    p.lean = p.sway;
+  }
+  if (f.state === 'walk') {
+    // a proper walk cycle: two-beat bob, forward lean, arms counter-swing
+    p.bob = Math.sin(f.walkPhase * 2) * 2;
+    p.lean = 0.05;
+    p.swing = Math.sin(f.walkPhase);
   }
   if (f.state === 'block') { p.crouch = 8; p.armExt = 0.4; }
-  if (f.state === 'hit') { p.lean = -0.22; p.armUp = 0.6; }
+  if (f.state === 'hit') {
+    // flinch: a hard lean back that eases as the stun wears off, arms flailing up
+    const k = Math.max(0, 1 - st / 10);
+    p.lean = -(0.06 + 0.26 * k);
+    p.armUp = 0.9 * k + 0.2;
+    p.crouch = 4 * k;
+  }
   if (f.state === 'jump') { p.crouch = -6; }
   if (f.state === 'attack' && f.attack) {
     const a = f.attack;
@@ -111,14 +128,19 @@ function poseOf(f) {
     p.armExt = Math.max(0, Math.min(1, ext));
     if (a.key === 'heavy') { p.lean = 0.16 * (a.phase === 'startup' ? 1 : 0.4); p.armUp = 0.5 * (1 - p.armExt); }
     if (a.key === 'special') { p.armUp = 0.35; }
+    if (a.key === 'super') {
+      // super telegraph: the fighter glows and leans into the wind-up
+      p.armUp = 0.4;
+      p.superGlow = a.phase === 'startup' ? 0.6 + 0.4 * Math.sin(t * 0.5) : 0.8;
+    }
   }
   if (f.state === 'dodge' && f.def.dodge.kind === 'roll') {
-    p.roll = (t / f.def.dodge.time) * Math.PI * 2 * f.dodgeDir;
+    p.roll = (st / f.def.dodge.time) * Math.PI * 2 * f.dodgeDir;
   }
   if (f.state === 'dodge' && f.def.dodge.kind === 'blink') {
-    p.fade = t < 4 ? 1 - t / 4 : (t > f.def.dodge.time - 4 ? (f.def.dodge.time - t) / 4 : 0.25);
+    p.fade = st < 4 ? 1 - st / 4 : (st > f.def.dodge.time - 4 ? (f.def.dodge.time - st) / 4 : 0.25);
   }
-  if (f.state === 'win') { p.bob = Math.sin(t * 0.05) * 2; }
+  if (f.state === 'win') { p.bob = Math.sin(st * 0.05) * 2; }
   return p;
 }
 
@@ -163,7 +185,7 @@ function drawPistol(ctx, x, y, angle, scale = 1) {
 }
 
 function drawVex(ctx, f, t) {
-  const p = poseOf(f);
+  const p = poseOf(f, t);
   const bob = p.bob;
   ctx.save();
   ctx.translate(f.x, f.y);
@@ -184,47 +206,54 @@ function drawVex(ctx, f, t) {
 
   // shadow is drawn by caller (arena floor) — skip here
   if (f.state !== 'ko') {
-    // legs: dark trousers with a crease line
+    // legs: dark trousers with a crease line — a real walk cycle:
+    // each foot lifts as it swings forward, so it reads as walking, not sliding
     const step = f.state === 'walk' ? Math.sin(f.walkPhase) * 12 : 0;
-    limb(ctx, -2, -96, -18 - step, -2, 13, flash ? '#ffffff' : '#2e2e2e');
-    limb(ctx, 2, -96, 16 + step, -2, 13, flash ? '#ffffff' : '#383838');
+    const liftL = f.state === 'walk' ? Math.max(0, Math.sin(f.walkPhase)) * 6 : 0;
+    const liftR = f.state === 'walk' ? Math.max(0, -Math.sin(f.walkPhase)) * 6 : 0;
+    limb(ctx, -2, -96, -18 - step, -2 - liftL, 13, flash ? '#ffffff' : '#2e2e2e');
+    limb(ctx, 2, -96, 16 + step, -2 - liftR, 13, flash ? '#ffffff' : '#383838');
     ctx.strokeStyle = 'rgba(255,255,255,0.10)';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-8, -92); ctx.lineTo(-19 - step, -10); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(8, -92); ctx.lineTo(17 + step, -10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-8, -92); ctx.lineTo(-19 - step, -10 - liftL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -92); ctx.lineTo(17 + step, -10 - liftR); ctx.stroke();
     // boots: pointed toe, heel, sole line
-    const boot = (bx) => {
+    const boot = (bx, lift) => {
       ctx.fillStyle = flash ? '#ffffff' : '#101010';
       ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(bx - 10, -10); ctx.lineTo(bx + 8, -10); ctx.lineTo(bx + 16, -3);
-      ctx.quadraticCurveTo(bx + 10, 1, bx - 2, 0); ctx.lineTo(bx - 12, 0);
-      ctx.quadraticCurveTo(bx - 14, -5, bx - 10, -10);
+      ctx.moveTo(bx - 10, -10 - lift); ctx.lineTo(bx + 8, -10 - lift); ctx.lineTo(bx + 16, -3 - lift);
+      ctx.quadraticCurveTo(bx + 10, 1 - lift, bx - 2, 0 - lift); ctx.lineTo(bx - 12, 0 - lift);
+      ctx.quadraticCurveTo(bx - 14, -5 - lift, bx - 10, -10 - lift);
       ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = flash ? '#fff' : '#e8a91c';
       ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(bx - 12, -1); ctx.lineTo(bx + 12, -1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx - 12, -1 - lift); ctx.lineTo(bx + 12, -1 - lift); ctx.stroke();
     };
-    boot(-18 - step); boot(16 + step);
+    boot(-18 - step, liftL); boot(16 + step, liftR);
     // far-side (rear) arm, drawn BEFORE the coat so the body hides it:
     // only the gloved hand + second revolver peek out behind the back/hip
+    // it counter-swings against the lead arm while walking
+    const rearSwing = p.swing ? -p.swing * 8 : 0;
     if (f.state !== 'win' && f.state !== 'block' && !(f.attack && (f.attack.key === 'heavy' || f.attack.key === 'special'))) {
-      limb(ctx, -4, -146 + bob, -44, -70 + bob, 9, flash ? '#fff' : '#232323');
+      limb(ctx, -4, -146 + bob, -44 + rearSwing, -70 + bob, 9, flash ? '#fff' : '#232323');
       ctx.fillStyle = flash ? '#fff' : '#1a1a1a';
-      ctx.beginPath(); ctx.arc(-44, -70 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-44 + rearSwing, -70 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-      drawPistol(ctx, -44, -70 + bob, 1.9, 0.9);
+      drawPistol(ctx, -44 + rearSwing, -70 + bob, 1.9, 0.9);
     }
-    // long coat
+    // long coat — the hem swings with the walk and breathes while idle
+    const hemSwing = p.swing ? p.swing * 6 : 0;
+    const hemBreath = p.breath ? p.breath * 3 : 0;
     ctx.fillStyle = coat;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(-16, -158);
-    ctx.quadraticCurveTo(-30 + Math.sin(t * 0.05) * 4, -110, -40 - bob, -44);
+    ctx.quadraticCurveTo(-30 + Math.sin(t * 0.05) * 4, -110, -40 - bob + hemSwing, -44);
     ctx.quadraticCurveTo(-18, -34, -6, -38);
     ctx.lineTo(10, -38);
-    ctx.quadraticCurveTo(28, -34, 36 - bob, -48);
+    ctx.quadraticCurveTo(28, -34, 36 - bob - hemSwing, -48);
     ctx.quadraticCurveTo(24, -110, 16, -156);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
@@ -232,7 +261,7 @@ function drawVex(ctx, f, t) {
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
     ctx.moveTo(-16, -158);
-    ctx.quadraticCurveTo(-30, -110, -40 - bob, -44);
+    ctx.quadraticCurveTo(-30, -110, -40 - bob + hemSwing, -44);
     ctx.quadraticCurveTo(-28, -38, -14, -40);
     ctx.quadraticCurveTo(-22, -100, -14, -156);
     ctx.closePath(); ctx.fill();
@@ -240,7 +269,7 @@ function drawVex(ctx, f, t) {
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(16, -156);
-    ctx.quadraticCurveTo(24, -110, 36 - bob, -48);
+    ctx.quadraticCurveTo(24, -110, 36 - bob - hemSwing, -48);
     ctx.stroke();
     // fold lines running down the coat
     ctx.strokeStyle = 'rgba(0,0,0,0.45)';
@@ -378,10 +407,13 @@ function drawVex(ctx, f, t) {
         ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(shX, shY, 56, -1.2, 0.8); ctx.stroke();
       }
-    } else if (f.attack && f.attack.key === 'special') {
-      // both guns forward, fanning
-      const a1 = -0.15 + Math.sin(f.stateT * 0.9) * 0.08;
-      const a2 = 0.15 - Math.sin(f.stateT * 0.9) * 0.08;
+    } else if (f.attack && (f.attack.key === 'special' || f.attack.key === 'super')) {
+      // both guns forward, fanning — the super fans wider and faster
+      const isSuper = f.attack.key === 'super';
+      const fanAmp = isSuper ? 0.16 : 0.08;
+      const fanSpd = isSuper ? 1.4 : 0.9;
+      const a1 = -0.15 + Math.sin(f.stateT * fanSpd) * fanAmp;
+      const a2 = 0.15 - Math.sin(f.stateT * fanSpd) * fanAmp;
       limb(ctx, shX, shY, shX + 56, shY - 14 + a1 * 30, 9, flash ? '#fff' : '#232323');
       limb(ctx, -4, shY, shX + 50, shY + 6 + a2 * 30, 9, flash ? '#fff' : '#232323');
       drawPistol(ctx, shX + 58, shY - 14 + a1 * 30, a1, 1);
@@ -390,10 +422,19 @@ function drawVex(ctx, f, t) {
         ctx.fillStyle = '#ffd98a';
         ctx.beginPath(); ctx.arc(shX + 92, shY - 14, 12, 0, Math.PI * 2); ctx.fill();
       }
+      if (isSuper && f.attack.phase === 'active') {
+        // super muzzle flash: bigger, gold, on both guns
+        ctx.fillStyle = 'rgba(255,217,138,0.9)';
+        ctx.beginPath(); ctx.arc(shX + 92, shY + 6, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(shX + 92, shY + 6, 7, 0, Math.PI * 2); ctx.fill();
+      }
     } else {
-      // idle / walk / light shot: right arm extends with extension
-      const hx = shX + 18 + ext * 46;
-      const hy = shY + 6 - ext * 18;
+      // idle / walk / light shot: right arm extends with extension,
+      // swinging gently against the legs while walking
+      const armSwing = p.swing ? p.swing * 7 : 0;
+      const hx = shX + 18 + ext * 46 + armSwing;
+      const hy = shY + 6 - ext * 18 + (p.swing ? Math.abs(p.swing) * 2 : 0);
       limb(ctx, shX, shY, hx, hy, 9, flash ? '#fff' : '#232323');
       drawPistol(ctx, hx + 4, hy, -0.1 * (1 - ext), 1);
       if (f.attack && f.attack.phase === 'active' && f.attack.key === 'light') {
@@ -441,7 +482,7 @@ function drawShard(ctx, x, y, s, rot, fill, edge) {
 }
 
 function drawUmbra(ctx, f, t) {
-  const p = poseOf(f);
+  const p = poseOf(f, t);
   const hover = Math.sin(t * 0.04) * 5;
   const bob = p.bob;
   ctx.save();
@@ -468,16 +509,19 @@ function drawUmbra(ctx, f, t) {
       ctx.beginPath(); ctx.arc(-50, -92 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
     }
-    // robe: layered bell with a deep tattered hem
+    // robe: layered bell with a deep tattered hem — it sways as he glides
+    // and breathes while he hovers, so the cloth reads as alive
+    const robeSway = p.swing ? p.swing * 5 : 0;
+    const robeBreath = p.breath ? p.breath * 2 : 0;
     ctx.fillStyle = robe;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(-20, -160);
-    ctx.quadraticCurveTo(-34, -110, -46, -58);
-    ctx.lineTo(-34, -30); ctx.lineTo(-24, -50); ctx.lineTo(-14, -28);
+    ctx.quadraticCurveTo(-34, -110, -46 + robeSway, -58);
+    ctx.lineTo(-34 + robeSway, -30); ctx.lineTo(-24 + robeSway, -50); ctx.lineTo(-14, -28);
     ctx.lineTo(-4, -48); ctx.lineTo(4, -28); ctx.lineTo(14, -50);
-    ctx.lineTo(24, -30); ctx.lineTo(34, -52); ctx.lineTo(44, -58);
+    ctx.lineTo(24, -30); ctx.lineTo(34 - robeSway, -52); ctx.lineTo(44 - robeSway, -58);
     ctx.quadraticCurveTo(32, -110, 20, -160);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     // centre front panel (slightly lighter, reads as layered cloth)
@@ -564,11 +608,12 @@ function drawUmbra(ctx, f, t) {
     // faint violet light spilling under the eyes
     ctx.fillStyle = `rgba(139,61,255,${0.18 * eyeGlow})`;
     ctx.beginPath(); ctx.ellipse(1, -166, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
-    // orbiting runes
+    // orbiting runes — the ring breathes with him, widening and narrowing
     const n = 6;
+    const orbitR = 62 + (p.breath ? p.breath * 5 : 0);
     for (let i = 0; i < n; i++) {
       const a = t * 0.02 + (i / n) * Math.PI * 2;
-      const rx = Math.cos(a) * 62;
+      const rx = Math.cos(a) * orbitR;
       const ry = -118 + Math.sin(a) * 42;
       ctx.globalAlpha = p.fade * (0.55 + 0.45 * Math.sin(a + t * 0.03));
       drawRuneGlyph(ctx, rx, ry, 7, a, flash ? '#fff' : COLORS.violetGlow);
@@ -632,18 +677,29 @@ function drawUmbra(ctx, f, t) {
           ctx.beginPath(); ctx.arc(shX + 20, shY, 52, -0.7 + i * 0.35, 0.5 + i * 0.35); ctx.stroke();
         }
       }
-    } else if (f.attack && f.attack.key === 'special') {
-      // both hands raised, meteor forming above
+    } else if (f.attack && (f.attack.key === 'special' || f.attack.key === 'super')) {
+      // both hands raised, a fireball forming above — the super's orb is
+      // far bigger, ringed with violet light
+      const isSuper = f.attack.key === 'super';
       limb(ctx, shX, shY, 30, -196, 10, flash ? '#fff' : robe);
       limb(ctx, -8, shY, -6, -198, 10, flash ? '#fff' : robe);
       if (f.attack.phase !== 'recovery') {
-        const r = 12 + Math.sin(t * 0.3) * 4;
+        const r = (isSuper ? 26 : 12) + Math.sin(t * 0.3) * 4;
         const mg = ctx.createRadialGradient(12, -216, 2, 12, -216, r + 18);
         mg.addColorStop(0, '#ffffff');
         mg.addColorStop(0.4, COLORS.violet);
         mg.addColorStop(1, 'rgba(139,61,255,0)');
         ctx.fillStyle = mg;
         ctx.beginPath(); ctx.arc(12, -216, r + 18, 0, Math.PI * 2); ctx.fill();
+        if (isSuper) {
+          ctx.strokeStyle = COLORS.violetGlow;
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(12, -216, r + 30 + Math.sin(t * 0.2) * 4, 0, Math.PI * 2); ctx.stroke();
+          for (let i = 0; i < 5; i++) {
+            const a = t * 0.06 + i * 1.26;
+            drawRuneGlyph(ctx, 12 + Math.cos(a) * (r + 30), -216 + Math.sin(a) * (r + 30), 6, a, COLORS.violetGlow);
+          }
+        }
       }
     } else {
       // idle / walk / light bolt: hand extended, bolt orb forming
@@ -706,8 +762,24 @@ export function drawFighter(ctx, f, t) {
   ctx.ellipse(f.x, groundY + 8, 66 * squash + 26, 11, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  // super aura: a pulsing glow while the super winds up and fires
+  if (f.attack && f.attack.key === 'super') {
+    const pulse = 0.35 + 0.25 * Math.sin(t * 0.5);
+    const g = ctx.createRadialGradient(f.x, f.y - 130, 10, f.x, f.y - 130, 190);
+    g.addColorStop(0, f.id === 'vex' ? `rgba(210,31,43,${pulse})` : `rgba(139,61,255,${pulse})`);
+    g.addColorStop(0.6, f.id === 'vex' ? 'rgba(232,169,28,0.12)' : 'rgba(183,140,255,0.12)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(f.x, f.y - 130, 190, 0, Math.PI * 2); ctx.fill();
+  }
   if (f.id === 'vex') drawVex(ctx, f, t);
   else drawUmbra(ctx, f, t + hover * 0);
+  // combo count: big comic word above the fighter, growing with the combo
+  if (f.combo >= 2 && f.state !== 'ko') {
+    const size = Math.min(72, 40 + f.combo * 5);
+    const bounce = Math.sin(t * 0.25) * 4;
+    outlineText(ctx, `${f.combo} HITS!`, f.x, f.y - 292 + bounce, size, f.color, 8);
+  }
 }
 
 export function drawProjectile(ctx, pr, t) {
@@ -746,6 +818,25 @@ export function drawProjectile(ctx, pr, t) {
     ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.size + 26, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#2a0a3c';
     ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.size * 0.55, 0, Math.PI * 2); ctx.fill();
+  } else if (pr.kind === 'void') {
+    // Umbra's super: a huge slow violet orb, ringed with spinning runes
+    const pulse = 1 + 0.08 * Math.sin(t * 0.3);
+    const g = ctx.createRadialGradient(pr.x, pr.y, 2, pr.x, pr.y, (pr.size + 34) * pulse);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.3, COLORS.violetGlow);
+    g.addColorStop(0.65, COLORS.violet);
+    g.addColorStop(1, 'rgba(139,61,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(pr.x, pr.y, (pr.size + 34) * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#12041f';
+    ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.size * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = COLORS.violetGlow;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.size + 12, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = t * 0.12 + i * 1.05;
+      drawRuneGlyph(ctx, pr.x + Math.cos(a) * (pr.size + 12), pr.y + Math.sin(a) * (pr.size + 12), 7, a, '#ffffff');
+    }
   }
   ctx.restore();
 }
@@ -812,56 +903,98 @@ function healthBar(ctx, x, y, w, pct, color, flip) {
   ctx.restore();
 }
 
+function superMeter(ctx, x, y, w, pct, color, flip, ready, t) {
+  // thin super meter under the health bar; gold and pulsing when full
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  ctx.fillStyle = '#0c0c0c';
+  ctx.fillRect(0, 0, w, 10);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(0, 0, w, 10);
+  const fw = Math.max(0, (w - 4) * Math.min(1, pct / 100));
+  if (fw > 0) {
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    if (ready) { grad.addColorStop(0, COLORS.gold); grad.addColorStop(1, '#fff3c4'); }
+    else { grad.addColorStop(0, color); grad.addColorStop(1, '#ffffff'); }
+    ctx.fillStyle = grad;
+    ctx.fillRect(2, 2, fw, 6);
+  }
+  if (ready) {
+    ctx.save();
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 0.15);
+    ctx.strokeStyle = COLORS.gold;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-2, -2, w + 4, 14);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function drawHUD(ctx, g) {
   const a = g.fighterA, b = g.fighterB;
   // left: Vex — compact bar, clear of the centre
   drawPortrait(ctx, 26, 22, a.id);
   healthBar(ctx, 114, 26, 320, (a.hp / MAX_HP) * 100, COLORS.red, false);
+  superMeter(ctx, 114, 60, 320, (a.meter / SUPER_MAX) * 100, COLORS.red, false, a.superReady, g.t);
   ctx.fillStyle = '#fff';
   ctx.font = '900 26px "Arial Black", sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(a.name, 120, 74);
+  ctx.fillText(a.name, 120, 86);
   ctx.fillStyle = COLORS.red;
   ctx.font = '900 22px "Arial Black", sans-serif';
-  ctx.fillText(`${Math.ceil((a.hp / MAX_HP) * 100)}%`, 190, 74);
+  ctx.fillText(`${Math.ceil((a.hp / MAX_HP) * 100)}%`, 190, 86);
   // round pips
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = i < a.wins ? COLORS.gold : 'rgba(255,255,255,0.25)';
-    ctx.beginPath(); ctx.arc(250 + i * 24, 74, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(250 + i * 24, 86, 8, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  }
+  // live combo count in the HUD
+  if (a.combo >= 2) {
+    ctx.fillStyle = COLORS.gold;
+    ctx.font = '900 20px "Arial Black", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`COMBO x${a.combo}`, 306, 86);
   }
   ctx.fillStyle = '#cfcfcf';
   ctx.font = '700 15px "Arial Black", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(a.def.title, 120, 104);
+  ctx.fillText(a.def.title, 120, 112);
   // pistol icons
   ctx.fillStyle = '#1a1a1a';
   ctx.strokeStyle = INK; ctx.lineWidth = 2;
-  ctx.fillRect(280, 92, 30, 8); ctx.strokeRect(280, 92, 30, 8);
-  ctx.fillRect(314, 92, 30, 8); ctx.strokeRect(314, 92, 30, 8);
+  ctx.fillRect(280, 100, 30, 8); ctx.strokeRect(280, 100, 30, 8);
+  ctx.fillRect(314, 100, 30, 8); ctx.strokeRect(314, 100, 30, 8);
 
   // right: Umbra (mirrored) — anchored to the right edge, clear of the centre
   drawPortrait(ctx, W - 104, 22, b.id);
   healthBar(ctx, W - 114, 26, 320, (b.hp / MAX_HP) * 100, COLORS.violet, true);
+  superMeter(ctx, W - 114, 60, 320, (b.meter / SUPER_MAX) * 100, COLORS.violet, true, b.superReady, g.t);
   ctx.fillStyle = '#fff';
   ctx.font = '900 26px "Arial Black", sans-serif';
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  ctx.fillText(b.name, W - 120, 74);
+  ctx.fillText(b.name, W - 120, 86);
   ctx.fillStyle = COLORS.violetGlow;
   ctx.font = '900 22px "Arial Black", sans-serif';
-  ctx.fillText(`${Math.ceil((b.hp / MAX_HP) * 100)}%`, W - 250, 74);
+  ctx.fillText(`${Math.ceil((b.hp / MAX_HP) * 100)}%`, W - 250, 86);
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = i < b.wins ? COLORS.gold : 'rgba(255,255,255,0.25)';
-    ctx.beginPath(); ctx.arc(W - 320 - i * 24, 74, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(W - 320 - i * 24, 86, 8, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  }
+  if (b.combo >= 2) {
+    ctx.fillStyle = COLORS.gold;
+    ctx.font = '900 20px "Arial Black", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`COMBO x${b.combo}`, W - 372, 86);
   }
   ctx.fillStyle = '#cfcfcf';
   ctx.font = '700 15px "Arial Black", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(b.def.title, W - 120, 104);
+  ctx.fillText(b.def.title, W - 120, 112);
   // rune icons
-  drawRuneGlyph(ctx, W - 300, 100, 9, 0.3, COLORS.violetGlow);
-  drawRuneGlyph(ctx, W - 268, 100, 9, -0.3, COLORS.violetGlow);
+  drawRuneGlyph(ctx, W - 300, 108, 9, 0.3, COLORS.violetGlow);
+  drawRuneGlyph(ctx, W - 268, 108, 9, -0.3, COLORS.violetGlow);
 
   // centre: round + timer on its own second level, clear of the health bars
   ctx.save();
@@ -883,15 +1016,27 @@ export function drawHUD(ctx, g) {
   ctx.fillText('SECONDS', 0, 82);
   ctx.restore();
 
-  // special cooldown pips
+  // super prompt / special cooldown — the super prompt wins when the meter is full
   const cdA = a.cooldowns.special, cdB = b.cooldowns.special;
   ctx.font = '700 12px "Arial Black", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillStyle = cdA <= 0 ? COLORS.gold : 'rgba(255,255,255,0.4)';
-  ctx.fillText(cdA <= 0 ? 'SPECIAL READY [H]' : 'SPECIAL CHARGING...', 120, 128);
+  if (a.superReady) {
+    ctx.fillStyle = `rgba(232,169,28,${0.75 + 0.25 * Math.sin(g.t * 0.2)})`;
+    ctx.font = '900 15px "Arial Black", sans-serif';
+    ctx.fillText('SUPER READY — PRESS H!', 120, 128);
+  } else {
+    ctx.fillStyle = cdA <= 0 ? COLORS.gold : 'rgba(255,255,255,0.4)';
+    ctx.fillText(cdA <= 0 ? 'SPECIAL READY [H]' : 'SPECIAL CHARGING...', 120, 128);
+  }
   ctx.textAlign = 'right';
-  ctx.fillStyle = cdB <= 0 ? COLORS.gold : 'rgba(255,255,255,0.4)';
-  ctx.fillText(cdB <= 0 ? 'SPECIAL READY [;]' : 'SPECIAL CHARGING...', W - 120, 128);
+  if (b.superReady) {
+    ctx.fillStyle = `rgba(232,169,28,${0.75 + 0.25 * Math.sin(g.t * 0.2)})`;
+    ctx.font = '900 15px "Arial Black", sans-serif';
+    ctx.fillText('SUPER READY — PRESS ; !', W - 120, 128);
+  } else {
+    ctx.fillStyle = cdB <= 0 ? COLORS.gold : 'rgba(255,255,255,0.4)';
+    ctx.fillText(cdB <= 0 ? 'SPECIAL READY [;]' : 'SPECIAL CHARGING...', W - 120, 128);
+  }
 }
 
 // --- screens ------------------------------------------------------------------
@@ -970,13 +1115,13 @@ export function drawHowTo(ctx, g, t) {
     ['VEX — PLAYER 1', COLORS.red, [
       'A / D — move      W — jump      S — block (hold)',
       'F — double-tap shot      G — pistol whip',
-      'H — FAN THE HAMMER (special)',
+      'H — FAN THE HAMMER (special)      H at full SUPER — DEADEYE BARRAGE',
       'Double-tap A / D or SHIFT — roll dodge',
     ]],
     ['UMBRA — PLAYER 2', COLORS.violet, [
       'ARROW KEYS — move / jump / block (hold DOWN)',
       'K — arcane bolt      L — magic claw',
-      '; — METEOR FIREBALL (special)',
+      '; — METEOR FIREBALL (special)      ; at full SUPER — VOID CATACLYSM',
       'Double-tap ARROWS or / — blink dodge',
     ]],
   ];
@@ -991,6 +1136,17 @@ export function drawHowTo(ctx, g, t) {
     y += 18;
     ctx.font = '700 20px "Arial Black", sans-serif';
   });
+  // super & combos
+  ctx.fillStyle = COLORS.gold;
+  ctx.font = '700 20px "Arial Black", sans-serif';
+  ctx.fillText('SUPER & COMBOS', 180, y);
+  y += 30;
+  ctx.fillStyle = '#333';
+  ctx.font = '600 19px Georgia, serif';
+  ctx.fillText('Hits fill your SUPER meter — combo hits fill it faster. Taking hits fills it a little too.', 180, y); y += 26;
+  ctx.fillText('When the meter glows gold, press SPECIAL for your SUPER. It can be blocked or dodged.', 180, y); y += 26;
+  ctx.fillText('Consecutive hits build a COMBO, shown over your fighter. Getting hit breaks it.', 180, y); y += 26;
+  y += 8;
   ctx.fillStyle = '#141414';
   ctx.font = '600 19px Georgia, serif';
   ctx.fillText('Blocking absorbs hits for a little chip damage. First to win 2 rounds takes the suitcase.', 180, y + 6);

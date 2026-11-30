@@ -19,11 +19,14 @@ winner takes all.
 
 - **VEX** — a gunslinger in a long coat and wide-brim hat, red scarf, two
   short pistols. He owes a debt that must be paid tonight. Quick double-tap
-  shots, a close pistol-whip, a rolling dodge, and a "fan the hammer" burst.
+  shots, a close pistol-whip, a rolling dodge, a "fan the hammer" burst,
+  and a DEADEYE BARRAGE super — a nine-shot revolver barrage — when his
+  super meter is full.
 - **UMBRA** — a hooded dark sorcerer wreathed in violet runes, feet hovering
   off the ground. He needs the prize money for mysterious potion
   ingredients. Long-range arcane bolts, a close magic-claw swipe, a blink
-  teleport dodge, and a big slow meteor fireball.
+  teleport dodge, a big slow meteor fireball, and a VOID CATACLYSM super —
+  one huge slow rune orb — when his super meter is full.
 
 Comic-book / graphic-novel style: black and white dominant with red, gold,
 violet and green accents, bold panel borders, halftone dots, and big impact
@@ -36,12 +39,15 @@ Open `game/index.html` in a desktop browser, or serve `game/` with any
 static server. Title screen offers **1P VS CPU** (pick Vex or Umbra; the
 computer fights back) and **2P LOCAL** on one keyboard. Best of 3 rounds,
 60-second timer, health bars, blocking, dodging, specials — plus a 4-panel
-intro cutscene and a different ending for each winner.
+intro cutscene and a different ending for each winner. Landing hits fills
+your SUPER meter (combo hits fill it faster); when it glows gold, press
+your special key to unleash your super. Consecutive hits build a COMBO,
+shown over your fighter — getting hit breaks it.
 
 Controls — P1 (Vex): `A`/`D` move, `W` jump, `S` block, `F` light,
-`G` heavy, `H` special, double-tap `A`/`D` to roll. P2 (Umbra): arrow keys
-move/jump/block, `K` light, `L` heavy, `;` special, double-tap arrows to
-blink.
+`G` heavy, `H` special (super when the meter is full), double-tap `A`/`D`
+to roll. P2 (Umbra): arrow keys move/jump/block, `K` light, `L` heavy,
+`;` special (super when the meter is full), double-tap arrows to blink.
 
 ## Hand in
 

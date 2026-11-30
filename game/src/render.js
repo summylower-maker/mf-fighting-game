@@ -44,6 +44,26 @@ const VEX_ENDING_LINES = [
 ];
 const VEX_ENDING_BOX = { x0: 138, x1: 851, y0: 21, y1: 144, lineY: [38, 59, 80, 100.5, 123] };
 
+// Intro cutscene panels — ann's three comic panels, pasted directly.
+// All three are 16:9, same as the 1280x720 canvas, so they draw cover-fit
+// with no cropping. The captions are baked into the images; no caption
+// text is drawn over them. Literal paths, so the single-file build can
+// swap each for an embedded data URL.
+const INTRO_PANEL_1 = new Image();
+INTRO_PANEL_1.src = './assets/intro-panel-1.jpg';
+const INTRO_PANEL_2 = new Image();
+INTRO_PANEL_2.src = './assets/intro-panel-2.jpg';
+const INTRO_PANEL_3 = new Image();
+INTRO_PANEL_3.src = './assets/intro-panel-3.jpg';
+const INTRO_PANEL_IMGS = [INTRO_PANEL_1, INTRO_PANEL_2, INTRO_PANEL_3];
+
+// Boss/contract scene — ann's one-page comic (the backroom, the boss
+// sliding the paper: "Sign. Or walk.", the contract, "Good luck.",
+// "SLAM! FIGHT!"). Shown after character select, before the intro
+// panels. 16:9, drawn cover-fit; all text is baked into the image.
+const CONTRACT_IMG = new Image();
+CONTRACT_IMG.src = './assets/contract-scene.jpg';
+
 // --- helpers ---------------------------------------------------------------
 function outlineText(ctx, text, x, y, size, fill, strokeW = 7, font = '"Arial Black", sans-serif') {
   ctx.font = `900 ${size}px ${font}`;
@@ -1193,222 +1213,77 @@ export function drawPick(ctx, g, t, sel) {
 }
 
 // --- cutscene -------------------------------------------------------------------
-export const CUTSCENES = [
-  {
-    title: 'THE VAULT',
-    lines: ['An underground black-market pit.', 'It only knows money — not people.'],
-    accent: COLORS.gold,
-  },
-  {
-    title: 'THE PRIZE',
-    lines: ['Tonight’s prize: a suitcase of unmarked bills.', 'Winner takes all.'],
-    accent: COLORS.gold,
-  },
-  {
-    title: 'VEX WALKS IN',
-    lines: ['The debt he owes must be paid tonight.', 'He did not come here to lose.'],
-    accent: COLORS.red,
-  },
-  {
-    title: 'UMBRA EMERGES',
-    lines: ['He wants not the money, but what it can buy:', 'mysterious ingredients for his experiments.'],
-    accent: COLORS.violet,
-  },
-];
+// --- cutscene -------------------------------------------------------------------
+export const INTRO_PANEL_COUNT = 3;
 
-function drawCutsceneArt(ctx, idx, x, y, w, h, t) {
-  ctx.save();
-  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-  ctx.fillStyle = '#161616';
-  ctx.fillRect(x, y, w, h);
-  if (idx === 0) {
-    // the pit: brick wall, fence, crowd
-    ctx.fillStyle = '#26262a'; ctx.fillRect(x, y, w, h * 0.6);
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 2;
-    for (let yy = y + 20; yy < y + h * 0.6; yy += 24) { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke(); }
-    ctx.fillStyle = '#0c0c0c';
-    for (let i = 0; i < 9; i++) {
-      const cx = x + 30 + i * ((w - 60) / 8);
-      ctx.beginPath(); ctx.arc(cx, y + h * 0.72, 14, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(cx - 18, y + h * 0.72, 36, h * 0.28);
-    }
-    ctx.fillStyle = COLORS.gold;
-    ctx.font = '900 64px "Arial Black", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('$', x + w / 2, y + h * 0.32);
-  } else if (idx === 1) {
-    // the suitcase of bills, open, gold light spilling out
-    ctx.fillStyle = '#1c1c1c'; ctx.fillRect(x, y, w, h);
-    const g = ctx.createRadialGradient(x + w / 2, y + h * 0.42, 10, x + w / 2, y + h * 0.42, 170);
-    g.addColorStop(0, 'rgba(232,169,28,0.4)');
-    g.addColorStop(1, 'rgba(232,169,28,0)');
-    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-    ctx.save();
-    ctx.translate(x + w / 2, y + h * 0.58);
-    // banknotes fanned out of the open case
-    ctx.fillStyle = '#cfc39a';
-    ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    for (let i = -2; i <= 2; i++) {
-      ctx.save();
-      ctx.translate(i * 26, -46 - Math.abs(i) * -6);
-      ctx.rotate(i * 0.22);
-      ctx.beginPath(); ctx.rect(-16, -9, 32, 18); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e8a91c';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('$', 0, 0);
-      ctx.fillStyle = '#cfc39a';
-      ctx.restore();
-    }
-    // case body
-    ctx.fillStyle = '#3a2c14';
-    ctx.strokeStyle = INK; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.rect(-95, -38, 190, 84); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = COLORS.gold;
-    ctx.fillRect(-95, -6, 190, 12);
-    ctx.fillStyle = '#e8a91c';
-    ctx.fillRect(-18, -12, 12, 24);
-    ctx.fillRect(6, -12, 12, 24);
-    // handle
-    ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(-34, -38); ctx.lineTo(-34, -58); ctx.lineTo(34, -58); ctx.lineTo(34, -38); ctx.stroke();
-    ctx.restore();
-  } else if (idx === 2) {
-    // Vex silhouette walking in
-    ctx.fillStyle = '#1c1c1c'; ctx.fillRect(x, y, w, h);
-    const g = ctx.createRadialGradient(x + w / 2, y + h * 0.4, 10, x + w / 2, y + h * 0.4, 200);
-    g.addColorStop(0, 'rgba(232,169,28,0.22)');
-    g.addColorStop(1, 'rgba(232,169,28,0)');
-    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#050505';
-    ctx.save();
-    ctx.translate(x + w / 2, y + h * 0.84);
-    // long coat: shoulders, waist, flared hem
-    ctx.beginPath();
-    ctx.moveTo(-26, -168);
-    ctx.quadraticCurveTo(-34, -120, -40, -52);
-    ctx.lineTo(-14, -46);
-    ctx.lineTo(-8, -90);
-    ctx.lineTo(8, -90);
-    ctx.lineTo(14, -46);
-    ctx.lineTo(40, -52);
-    ctx.quadraticCurveTo(34, -120, 26, -168);
-    ctx.closePath(); ctx.fill();
-    // legs
-    ctx.fillRect(-24, -52, 14, 52);
-    ctx.fillRect(10, -52, 14, 52);
-    // head + wide-brim hat
-    ctx.beginPath(); ctx.arc(0, -182, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0, -196, 40, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-16, -196); ctx.quadraticCurveTo(-14, -220, 0, -220);
-    ctx.quadraticCurveTo(14, -220, 16, -196);
-    ctx.closePath(); ctx.fill();
-    ctx.restore();
-    // red scarf band
-    ctx.fillStyle = COLORS.red;
-    ctx.beginPath();
-    ctx.moveTo(x + w / 2 - 16, y + h * 0.84 - 164);
-    ctx.lineTo(x + w / 2 + 16, y + h * 0.84 - 164);
-    ctx.lineTo(x + w / 2 + 10, y + h * 0.84 - 152);
-    ctx.lineTo(x + w / 2 - 10, y + h * 0.84 - 152);
-    ctx.closePath(); ctx.fill();
+export function drawCutscenePanel(ctx, idx, t) {
+  // One of ann's three intro panels, in the same paper frame the drawn
+  // cutscene used. The image is 16:9 and fills the frame exactly
+  // (784x441); its caption is baked in, so no title or lines are drawn.
+  // Progress dots and the skip hint sit below the frame, in the dark.
+  const img = INTRO_PANEL_IMGS[idx];
+  ctx.fillStyle = '#0c0c0c';
+  ctx.fillRect(0, 0, W, H);
+  panel(ctx, 240, 70, 800, 470, '#f2efe6');
+  if (img && img.complete && img.naturalWidth) {
+    ctx.drawImage(img, 248, 78, 784, 441);
   } else {
-    // Umbra in the shadows
-    ctx.fillStyle = '#0d0a18'; ctx.fillRect(x, y, w, h);
-    for (let i = 0; i < 6; i++) {
-      const a = t * 0.015 + i * 1.05;
-      drawRuneGlyph(ctx, x + w / 2 + Math.cos(a) * 130, y + h * 0.45 + Math.sin(a) * 70, 10, a, COLORS.violetGlow);
-    }
-    ctx.fillStyle = '#1a1428';
-    ctx.save();
-    ctx.translate(x + w / 2, y + h * 0.85);
-    ctx.beginPath(); ctx.moveTo(-46, 0); ctx.quadraticCurveTo(-52, -140, 0, -170); ctx.quadraticCurveTo(52, -140, 46, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#050505';
-    ctx.beginPath(); ctx.ellipse(0, -150, 20, 24, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = '#b78cff';
-    ctx.beginPath(); ctx.ellipse(x + w / 2 - 8, y + h * 0.85 - 152, 3.5, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x + w / 2 + 8, y + h * 0.85 - 152, 3.5, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#161616';
+    ctx.fillRect(248, 78, 784, 441);
   }
-  halftone(ctx, x, y, w, h, 12, 3, 0.12);
-  ctx.restore();
-}
-
-export function drawCutscenePanel(ctx, idx, t, big = true) {
-  const c = CUTSCENES[idx];
-  if (big) {
-    ctx.fillStyle = '#0c0c0c';
-    ctx.fillRect(0, 0, W, H);
-    panel(ctx, 240, 70, 800, 470, '#f2efe6');
-    drawCutsceneArt(ctx, idx, 248, 78, 784, 330, t);
-    ctx.fillStyle = '#141414';
-    ctx.fillRect(248, 408, 784, 6);
-    outlineText(ctx, c.title, 640, 452, 34, c.accent, 6);
-    ctx.fillStyle = '#222';
-    ctx.font = '600 22px Georgia, serif';
-    ctx.textAlign = 'center';
-    c.lines.forEach((ln, i) => ctx.fillText(ln, 640, 496 + i * 30));
-    // progress dots
-    CUTSCENES.forEach((_, i) => {
-      ctx.fillStyle = i === idx ? c.accent : 'rgba(255,255,255,0.3)';
-      ctx.beginPath(); ctx.arc(600 + i * 26, 580, 7, 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.font = '600 15px Georgia, serif';
-    ctx.fillText('Press any key or click to continue', 640, 620);
-  }
-}
-
-function wrapText(ctx, text, maxW) {
-  const words = text.split(' ');
-  const lines = [];
-  let cur = '';
-  for (const w of words) {
-    const test = cur ? cur + ' ' + w : w;
-    if (ctx.measureText(test).width > maxW && cur) {
-      lines.push(cur);
-      cur = w;
-    } else {
-      cur = test;
-    }
-  }
-  if (cur) lines.push(cur);
-  return lines;
+  const accent = [COLORS.gold, COLORS.red, COLORS.violet][idx] || COLORS.gold;
+  INTRO_PANEL_IMGS.forEach((_, i) => {
+    ctx.fillStyle = i === idx ? accent : 'rgba(255,255,255,0.3)';
+    ctx.beginPath(); ctx.arc(614 + i * 26, 580, 7, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.font = '600 15px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Press any key or click to continue', 640, 620);
 }
 
 export function drawCutsceneGrid(ctx, t) {
-  // All four panels at once — the deterministic ?shot=cutscene view.
+  // All three intro panels at once — the deterministic ?shot=cutscene view.
   ctx.fillStyle = '#0c0c0c';
   ctx.fillRect(0, 0, W, H);
   outlineText(ctx, 'THE VAULT', 640, 56, 44, COLORS.paper, 8);
-  const cw = 580, ch = 250;
-  const xs = [40, 660], ys = [100, 380];
-  CUTSCENES.forEach((c, i) => {
-    const x = xs[i % 2], y = ys[Math.floor(i / 2)];
-    panel(ctx, x, y, cw, ch, '#f2efe6');
-    drawCutsceneArt(ctx, i, x + 8, y + 8, 210, ch - 16, t);
-    ctx.fillStyle = c.accent;
-    ctx.font = '900 26px "Arial Black", sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(c.title, x + 240, y + 44);
-    ctx.fillStyle = '#222';
-    ctx.font = '600 19px Georgia, serif';
-    let ly = y + 92;
-    c.lines.forEach((ln) => {
-      wrapText(ctx, ln, 322).forEach((wl) => {
-        ctx.fillText(wl, x + 240, ly);
-        ly += 28;
-      });
-    });
+  const xs = [40, 440, 840];
+  INTRO_PANEL_IMGS.forEach((img, i) => {
+    const x = xs[i];
+    panel(ctx, x, 200, 400, 232, '#f2efe6');
+    if (img && img.complete && img.naturalWidth) {
+      ctx.drawImage(img, x + 8, 208, 384, 216);
+    } else {
+      ctx.fillStyle = '#161616';
+      ctx.fillRect(x + 8, 208, 384, 216);
+    }
     ctx.fillStyle = '#888';
     ctx.font = '900 16px "Arial Black", sans-serif';
-    ctx.fillText(`PANEL ${i + 1} / 4`, x + 240, y + ch - 30);
+    ctx.textAlign = 'center';
+    ctx.fillText(`PANEL ${i + 1} / 3`, x + 200, 462);
   });
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '600 16px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('The fight begins after the fourth panel.', 640, 668);
+  ctx.fillText('The fight begins after the third panel.', 640, 668);
+}
+
+export function drawContract(ctx, t) {
+  // The boss/contract comic page, full-bleed cover-fit (16:9, same as the
+  // canvas). All text is baked into the image; the only addition is a
+  // small skip hint in a dark strip at the very bottom edge.
+  ctx.fillStyle = '#0c0c0c';
+  ctx.fillRect(0, 0, W, H);
+  if (CONTRACT_IMG.complete && CONTRACT_IMG.naturalWidth) {
+    ctx.drawImage(CONTRACT_IMG, 0, 0, W, H);
+  }
+  ctx.fillStyle = 'rgba(12,12,12,0.72)';
+  ctx.fillRect(470, 686, 340, 26);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = '600 14px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Press any key or click to continue', 640, 699);
 }
 
 // --- banners & endings ---------------------------------------------------------

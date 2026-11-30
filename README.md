@@ -38,8 +38,9 @@ all music and sound effects are synthesized in code with the Web Audio API.
 Open `game/index.html` in a desktop browser, or serve `game/` with any
 static server. Title screen offers **1P VS CPU** (pick Vex or Umbra; the
 computer fights back) and **2P LOCAL** on one keyboard. Best of 3 rounds,
-60-second timer, health bars, blocking, dodging, specials — plus a 4-panel
-intro cutscene and a different ending for each winner. Landing hits fills
+60-second timer, health bars, blocking, dodging, specials — plus a
+boss/contract signing scene after character select, a 3-panel intro
+cutscene (ann's comic panels), and a different ending for each winner. Landing hits fills
 your SUPER meter (combo hits fill it faster); when it glows gold, press
 your special key to unleash your super. Consecutive hits build a COMBO,
 shown over your fighter — getting hit breaks it.

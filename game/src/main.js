@@ -24,7 +24,7 @@ class Game {
     this.cpu = null;             // CPU for 1P mode (controls fighterB or A)
     this.mode = '2p';            // '1p' | '2p'
     this.playerPick = 'vex';     // in 1P, who the human plays
-    this.state = 'title';        // title | howto | pick | cutscene | intro | fight | roundEnd | win | ending | rematch
+    this.state = 'title';        // title | howto | pick | contract | cutscene | intro | fight | roundEnd | win | ending | rematch
     this.sel = 0;                // menu selection index
     this.round = 1;
     this.timeLeft = ROUND_TIME;
@@ -142,7 +142,8 @@ class Game {
     }
     this.cutIndex = 0;
     this.cutT = 0;
-    this.state = 'cutscene';
+    // Story beat first: the boss/contract page, then the intro panels.
+    this.state = 'contract';
     this.stateT = 0;
   }
 
@@ -205,12 +206,24 @@ class Game {
       this.input.endFrame(); this._keyBuf.length = 0; this._clicked = null;
       return;
     }
+    if (st === 'contract') {
+      // Boss/contract page: skippable on any key/click, and it auto-advances
+      // after 5s so it can never block the game.
+      if (this.input.anyPressed() || this._clicked || this.stateT > 300) {
+        this.cutIndex = 0;
+        this.cutT = 0;
+        this.state = 'cutscene';
+        this.stateT = 0;
+      }
+      this.input.endFrame(); this._keyBuf.length = 0; this._clicked = null;
+      return;
+    }
     if (st === 'cutscene') {
       this.cutT++;
       if (this.input.anyPressed() || this._clicked || this.cutT > 170) {
         this.cutIndex++;
         this.cutT = 0;
-        if (this.cutIndex >= 4) this.startRound();
+        if (this.cutIndex >= R.INTRO_PANEL_COUNT) this.startRound();
       }
       this.input.endFrame(); this._keyBuf.length = 0; this._clicked = null;
       return;
@@ -421,6 +434,8 @@ class Game {
       R.drawHowTo(ctx, this, t);
     } else if (st === 'pick') {
       R.drawPick(ctx, this, t, this.sel);
+    } else if (st === 'contract') {
+      R.drawContract(ctx, t);
     } else if (st === 'cutscene') {
       R.drawCutscenePanel(ctx, this.cutIndex, t);
     } else if (st === 'shot-cutscene') {

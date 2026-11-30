@@ -164,6 +164,61 @@ function poseOf(f, t) {
   return p;
 }
 
+// --- KO fall -----------------------------------------------------------------
+// The death animation: a gradual crumple over ~36 frames instead of a snap
+// to lying down. Frames 0-8 the fighter staggers back against the blow;
+// frames 8-36 the body falls with an accelerating ease and a slight squash;
+// after 36 it lies settled on the floor. The fall is driven by stateT,
+// which the game advances for the loser through roundEnd/win (see main.js).
+const KO_FALL_FRAMES = 36;
+const KO_STAGGER_FRAMES = 8;
+const KO_LAND_FRAME = 34; // the impact burst fires here
+function koFallK(f) {
+  if (f.state !== 'ko') return 0;
+  return Math.min(1, Math.max(0, (f.stateT - KO_STAGGER_FRAMES) / (KO_FALL_FRAMES - KO_STAGGER_FRAMES)));
+}
+function koFallAngle(f) {
+  if (f.state !== 'ko') return 0;
+  const st = f.stateT;
+  const k = koFallK(f);
+  const ease = k * k; // accelerating fall
+  const stagger = st < KO_STAGGER_FRAMES ? -0.10 * (st / KO_STAGGER_FRAMES) : 0;
+  const settle = k >= 1 ? -0.02 * Math.sin(Math.min(1, (st - KO_FALL_FRAMES) / 10) * Math.PI) : 0;
+  return f.facing * (Math.PI / 2 * 0.94) * ease + f.facing * stagger + settle;
+}
+
+// Vex's hat, drawn on its own so it can fly off during the KO: it detaches
+// a few frames into the fall, arcs through the air tumbling, and lands on
+// the floor just past the fallen body, where it stays.
+function drawFlyingHat(ctx, f) {
+  const st = f.stateT;
+  const hp = Math.min(1, Math.max(0, (st - 4) / 26));
+  const sx = f.x + f.facing * 6;
+  const sy = f.y - 232;
+  const ex = f.x + f.facing * 252;
+  const ey = FLOOR - 6;
+  const x = sx + (ex - sx) * hp;
+  const y = sy + (ey - sy) * hp - Math.sin(hp * Math.PI) * 110;
+  // tumble in the air, settle flat (brim tilt 0.3) on the floor
+  const rot = 0.3 + (1 - hp) * 2.2 * f.facing * Math.sin(hp * Math.PI * 2);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(1.28, 1.28);
+  ctx.fillStyle = '#1d1d1d';
+  ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(0, 0, 36, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-13, 0); ctx.quadraticCurveTo(-11, -16, 2, -16);
+  ctx.quadraticCurveTo(15, -16, 13, 0);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = COLORS.red;
+  ctx.fillRect(-13, -6, 26, 4);
+  ctx.fillStyle = '#e8a91c';
+  ctx.fillRect(-2, -6, 4, 4);
+  ctx.restore();
+}
+
 function drawPistol(ctx, x, y, angle, scale = 1) {
   ctx.save();
   ctx.translate(x, y);
@@ -207,13 +262,15 @@ function drawPistol(ctx, x, y, angle, scale = 1) {
 function drawVex(ctx, f, t) {
   const p = poseOf(f, t);
   const bob = p.bob;
+  const koK = f.state === 'ko' ? koFallK(f) : 0;
   ctx.save();
   ctx.translate(f.x, f.y);
   ctx.scale(1.28, 1.28);
   if (f.state === 'ko') {
-    // crumpled on the floor
-    ctx.rotate(f.facing * Math.PI / 2 * 0.94);
-    ctx.translate(0, -14);
+    // crumple down over ~36 frames instead of snapping flat
+    ctx.rotate(koFallAngle(f));
+    ctx.translate(0, -14 * koK * koK);
+    ctx.scale(1, 1 - 0.15 * koK * koK);
   } else {
     ctx.scale(f.facing, 1);
     ctx.rotate(p.lean);
@@ -225,7 +282,9 @@ function drawVex(ctx, f, t) {
   const coatDark = flash ? '#e8e8e8' : '#161616';
 
   // shadow is drawn by caller (arena floor) — skip here
-  if (f.state !== 'ko') {
+  // While the KO fall is still in progress the upright body tips over as a
+  // whole; once it has landed (fallK >= 0.9) it swaps to the crumpled pose.
+  if (f.state !== 'ko' || koK < 0.9) {
     // legs: dark trousers with a crease line — a real walk cycle:
     // each foot lifts as it swings forward, so it reads as walking, not sliding
     const step = f.state === 'walk' ? Math.sin(f.walkPhase) * 12 : 0;
@@ -356,26 +415,29 @@ function drawVex(ctx, f, t) {
     ctx.fillStyle = flash ? '#141414' : '#e8e4d8';
     ctx.beginPath(); ctx.arc(-2, -170, 1.8, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(7, -170, 1.8, 0, Math.PI * 2); ctx.fill();
-    // hat: wide brim (slightly tilted) + flat crown + red band
-    ctx.fillStyle = flash ? '#e8e8e8' : '#1d1d1d';
-    ctx.strokeStyle = INK; ctx.lineWidth = 3;
-    ctx.save();
-    ctx.translate(2, -182); ctx.rotate(-0.06);
-    ctx.beginPath(); ctx.ellipse(0, 0, 36, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.restore();
-    ctx.beginPath();
-    ctx.moveTo(-13, -182); ctx.quadraticCurveTo(-11, -198, 2, -198);
-    ctx.quadraticCurveTo(15, -198, 13, -182);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // crown dent + highlight
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-2, -196); ctx.quadraticCurveTo(0, -190, 2, -184); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-9, -193); ctx.quadraticCurveTo(-6, -187, -4, -183); ctx.stroke();
-    ctx.fillStyle = COLORS.red;
-    ctx.fillRect(-13, -188, 26, 4);
-    ctx.fillStyle = flash ? '#fff' : '#e8a91c';
-    ctx.fillRect(-2, -188, 4, 4);
+    // hat: wide brim (slightly tilted) + flat crown + red band.
+    // Not drawn while knocked out — the hat flies off (see drawFlyingHat).
+    if (f.state !== 'ko') {
+      ctx.fillStyle = flash ? '#e8e8e8' : '#1d1d1d';
+      ctx.strokeStyle = INK; ctx.lineWidth = 3;
+      ctx.save();
+      ctx.translate(2, -182); ctx.rotate(-0.06);
+      ctx.beginPath(); ctx.ellipse(0, 0, 36, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(-13, -182); ctx.quadraticCurveTo(-11, -198, 2, -198);
+      ctx.quadraticCurveTo(15, -198, 13, -182);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // crown dent + highlight
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-2, -196); ctx.quadraticCurveTo(0, -190, 2, -184); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-9, -193); ctx.quadraticCurveTo(-6, -187, -4, -183); ctx.stroke();
+      ctx.fillStyle = COLORS.red;
+      ctx.fillRect(-13, -188, 26, 4);
+      ctx.fillStyle = flash ? '#fff' : '#e8a91c';
+      ctx.fillRect(-2, -188, 4, 4);
+    }
   } else {
     // KO: hat off, coat spread
     ctx.fillStyle = coat;
@@ -389,8 +451,8 @@ function drawVex(ctx, f, t) {
     ctx.fillStyle = '#e8e4d8';
     ctx.beginPath(); ctx.arc(42, -16, 1.8, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(48, -14, 1.8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#1d1d1d';
-    ctx.beginPath(); ctx.ellipse(58, -2, 26, 6, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // (the hat is not drawn here — it flew off and lies beside him,
+    // drawn in screen space by drawFlyingHat)
     ctx.fillStyle = COLORS.red;
     ctx.beginPath(); ctx.moveTo(30, -22); ctx.quadraticCurveTo(44, -30, 52, -18); ctx.lineTo(44, -12); ctx.closePath(); ctx.fill();
   }
@@ -469,6 +531,8 @@ function drawVex(ctx, f, t) {
     }
   }
   ctx.restore();
+  // Vex's hat flies off when he is knocked out and lands beside him.
+  if (f.state === 'ko' && f.stateT >= 4) drawFlyingHat(ctx, f);
 }
 
 function drawRuneGlyph(ctx, x, y, s, rot, color) {
@@ -505,12 +569,15 @@ function drawUmbra(ctx, f, t) {
   const p = poseOf(f, t);
   const hover = Math.sin(t * 0.04) * 5;
   const bob = p.bob;
+  const koK = f.state === 'ko' ? koFallK(f) : 0;
   ctx.save();
   ctx.translate(f.x, f.y + hover);
   ctx.scale(1.28, 1.28);
   if (f.state === 'ko') {
-    ctx.rotate(f.facing * Math.PI / 2 * 0.94);
-    ctx.translate(0, -10);
+    // crumple down over ~36 frames instead of snapping flat
+    ctx.rotate(koFallAngle(f));
+    ctx.translate(0, -10 * koK * koK);
+    ctx.scale(1, 1 - 0.15 * koK * koK);
   } else {
     ctx.scale(f.facing, 1);
     ctx.rotate(p.lean);
@@ -520,7 +587,9 @@ function drawUmbra(ctx, f, t) {
   const robe = flash ? '#ffffff' : '#2a2140';
   const robeDark = flash ? '#e8e8e8' : '#1a1428';
 
-  if (f.state !== 'ko') {
+  // While the KO fall is still in progress the upright robe tips over as a
+  // whole; once it has landed (fallK >= 0.9) it swaps to the collapsed pile.
+  if (f.state !== 'ko' || koK < 0.9) {
     // far-side (rear) arm, drawn BEFORE the robe so the body hides it:
     // only the pale clawed hand peeks out behind the back
     if (f.state !== 'win' && f.state !== 'block' && !(f.attack && (f.attack.key === 'heavy' || f.attack.key === 'special'))) {
@@ -594,9 +663,9 @@ function drawUmbra(ctx, f, t) {
     ctx.quadraticCurveTo(14, -172, 22, -156);
     ctx.lineTo(16, -146); ctx.lineTo(-16, -146);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    // violet glow behind the hood
+    // violet glow behind the hood — dims as he collapses
     const hg = ctx.createRadialGradient(0, -176, 4, 0, -176, 46);
-    hg.addColorStop(0, 'rgba(139,61,255,0.28)');
+    hg.addColorStop(0, `rgba(139,61,255,${0.28 * (1 - koK)})`);
     hg.addColorStop(1, 'rgba(139,61,255,0)');
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(0, -176, 46, 0, Math.PI * 2); ctx.fill();
@@ -620,22 +689,24 @@ function drawUmbra(ctx, f, t) {
     ctx.beginPath(); ctx.ellipse(1, -176, 11, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(139,61,255,0.25)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(1, -176, 11, 13, 0, 0, Math.PI * 2); ctx.stroke();
-    // glowing violet eyes, slanted and menacing
-    const eyeGlow = 0.7 + 0.3 * Math.sin(t * 0.07);
+    // glowing violet eyes, slanted and menacing — they dim as he collapses
+    const eyeGlow = (0.7 + 0.3 * Math.sin(t * 0.07)) * (1 - koK);
     ctx.fillStyle = `rgba(183,140,255,${eyeGlow})`;
     ctx.beginPath(); ctx.ellipse(-4, -178, 3.5, 5, -0.35, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(6, -178, 3.5, 5, 0.35, 0, Math.PI * 2); ctx.fill();
     // faint violet light spilling under the eyes
     ctx.fillStyle = `rgba(139,61,255,${0.18 * eyeGlow})`;
     ctx.beginPath(); ctx.ellipse(1, -166, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
-    // orbiting runes — the ring breathes with him, widening and narrowing
+    // orbiting runes — the ring breathes with him, widening and narrowing;
+    // as he collapses they fade and scatter outward
     const n = 6;
-    const orbitR = 62 + (p.breath ? p.breath * 5 : 0);
+    const orbitR = 62 + (p.breath ? p.breath * 5 : 0) + koK * 36;
+    const runeFade = 1 - koK;
     for (let i = 0; i < n; i++) {
       const a = t * 0.02 + (i / n) * Math.PI * 2;
       const rx = Math.cos(a) * orbitR;
       const ry = -118 + Math.sin(a) * 42;
-      ctx.globalAlpha = p.fade * (0.55 + 0.45 * Math.sin(a + t * 0.03));
+      ctx.globalAlpha = p.fade * runeFade * (0.55 + 0.45 * Math.sin(a + t * 0.03));
       drawRuneGlyph(ctx, rx, ry, 7, a, flash ? '#fff' : COLORS.violetGlow);
     }
     ctx.globalAlpha = p.fade;
@@ -1128,49 +1199,54 @@ export function drawHowTo(ctx, g, t) {
   ctx.fillRect(0, 0, W, H);
   panel(ctx, 140, 60, 1000, 600, '#f2efe6');
   outlineText(ctx, 'HOW TO PLAY', 640, 108, 40, COLORS.paper, 8);
-  ctx.fillStyle = '#141414';
-  ctx.font = '700 20px "Arial Black", sans-serif';
-  ctx.textAlign = 'left';
-  const rows = [
-    ['VEX — PLAYER 1', COLORS.red, [
-      'A / D — move      W — jump      S — block (hold)',
-      'F — double-tap shot      G — pistol whip',
-      'H — FAN THE HAMMER (special)      H at full SUPER — DEADEYE BARRAGE',
+  // Two side-by-side columns: one fighter per column, so every control
+  // fits inside the panel with room to spare instead of running down
+  // past the bottom edge.
+  const cols = [
+    { x: 180, title: 'VEX — PLAYER 1', color: COLORS.red, lines: [
+      'A / D — move      W — jump',
+      'S — block (hold)',
+      'F — double-tap shot',
+      'G — pistol whip',
+      'H — FAN THE HAMMER (special)',
+      'H at full SUPER — DEADEYE BARRAGE',
       'Double-tap A / D or SHIFT — roll dodge',
-    ]],
-    ['UMBRA — PLAYER 2', COLORS.violet, [
-      'ARROW KEYS — move / jump / block (hold DOWN)',
-      'K — arcane bolt      L — magic claw',
-      '; — METEOR FIREBALL (special)      ; at full SUPER — VOID CATACLYSM',
+    ] },
+    { x: 660, title: 'UMBRA — PLAYER 2', color: COLORS.violet, lines: [
+      'ARROW KEYS — move / jump',
+      'DOWN — block (hold)',
+      'K — arcane bolt',
+      'L — magic claw',
+      '; — METEOR FIREBALL (special)',
+      '; at full SUPER — VOID CATACLYSM',
       'Double-tap ARROWS or / — blink dodge',
-    ]],
+    ] },
   ];
-  let y = 160;
-  rows.forEach(([title, color, lines]) => {
-    ctx.fillStyle = color;
-    ctx.fillText(title, 180, y);
-    y += 34;
-    ctx.fillStyle = '#333';
-    ctx.font = '600 19px Georgia, serif';
-    lines.forEach(ln => { ctx.fillText(ln, 200, y); y += 30; });
-    y += 18;
+  ctx.textAlign = 'left';
+  cols.forEach((c) => {
+    ctx.fillStyle = c.color;
     ctx.font = '700 20px "Arial Black", sans-serif';
+    ctx.fillText(c.title, c.x, 158);
+    ctx.fillStyle = '#333';
+    ctx.font = '600 18px Georgia, serif';
+    c.lines.forEach((ln, i) => ctx.fillText(ln, c.x, 192 + i * 32));
   });
+  // divider between the controls and the rules below
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(180, 414); ctx.lineTo(1100, 414); ctx.stroke();
   // super & combos
   ctx.fillStyle = COLORS.gold;
   ctx.font = '700 20px "Arial Black", sans-serif';
-  ctx.fillText('SUPER & COMBOS', 180, y);
-  y += 30;
+  ctx.fillText('SUPER & COMBOS', 180, 448);
   ctx.fillStyle = '#333';
-  ctx.font = '600 19px Georgia, serif';
-  ctx.fillText('Hits fill your SUPER meter — combo hits fill it faster. Taking hits fills it a little too.', 180, y); y += 26;
-  ctx.fillText('When the meter glows gold, press SPECIAL for your SUPER. It can be blocked or dodged.', 180, y); y += 26;
-  ctx.fillText('Consecutive hits build a COMBO, shown over your fighter. Getting hit breaks it.', 180, y); y += 26;
-  y += 8;
+  ctx.font = '600 18px Georgia, serif';
+  ctx.fillText('Hits fill your SUPER meter — combo hits fill it faster. Taking hits fills it a little too.', 180, 482);
+  ctx.fillText('When the meter glows gold, press SPECIAL for your SUPER. It can be blocked or dodged.', 180, 514);
+  ctx.fillText('Consecutive hits build a COMBO, shown over your fighter. Getting hit breaks it.', 180, 546);
   ctx.fillStyle = '#141414';
-  ctx.font = '600 19px Georgia, serif';
-  ctx.fillText('Blocking absorbs hits for a little chip damage. First to win 2 rounds takes the suitcase.', 180, y + 6);
-  ctx.fillText('In 1P mode the computer fights the other side. Press any key or click to go back.', 180, y + 36);
+  ctx.fillText('Blocking absorbs hits for a little chip damage. First to win 2 rounds takes the suitcase.', 180, 590);
+  ctx.fillText('In 1P mode the computer fights the other side. Press any key or click to go back.', 180, 622);
   g._buttons = [{ id: 'back', x: 140, y: 60, w: 1000, h: 600, index: 0 }];
 }
 
@@ -1221,12 +1297,23 @@ export function drawCutscenePanel(ctx, idx, t) {
   // cutscene used. The image is 16:9 and fills the frame exactly
   // (784x441); its caption is baked in, so no title or lines are drawn.
   // Progress dots and the skip hint sit below the frame, in the dark.
+  // t is the frames this panel has been on screen (cutT): the image drifts
+  // with a very slow Ken Burns zoom + pan so the still art feels alive
+  // rather than frozen. Over ~10s it zooms 1.00 -> 1.05 and pans a few
+  // percent — slow enough to read comfortably and never dizzying.
   const img = INTRO_PANEL_IMGS[idx];
   ctx.fillStyle = '#0c0c0c';
   ctx.fillRect(0, 0, W, H);
   panel(ctx, 240, 70, 800, 470, '#f2efe6');
   if (img && img.complete && img.naturalWidth) {
-    ctx.drawImage(img, 248, 78, 784, 441);
+    const k = Math.min(1, t / 600);
+    const zoom = 1 + 0.05 * k;
+    const sw = img.naturalWidth / zoom;
+    const sh = img.naturalHeight / zoom;
+    const dir = [1, -1, 0][idx] || 0; // each panel drifts a different way
+    const sx = (img.naturalWidth - sw) * (0.5 + 0.35 * dir * k);
+    const sy = (img.naturalHeight - sh) * (0.5 - 0.3 * k);
+    ctx.drawImage(img, sx, sy, sw, sh, 248, 78, 784, 441);
   } else {
     ctx.fillStyle = '#161616';
     ctx.fillRect(248, 78, 784, 441);
@@ -1272,10 +1359,19 @@ export function drawContract(ctx, t) {
   // The boss/contract comic page, full-bleed cover-fit (16:9, same as the
   // canvas). All text is baked into the image; the only addition is a
   // small skip hint in a dark strip at the very bottom edge.
+  // t is the frames this scene has been on screen (stateT): the image
+  // drifts with a very slow Ken Burns zoom + pan, same as the intro
+  // panels, so the page feels alive rather than frozen.
   ctx.fillStyle = '#0c0c0c';
   ctx.fillRect(0, 0, W, H);
   if (CONTRACT_IMG.complete && CONTRACT_IMG.naturalWidth) {
-    ctx.drawImage(CONTRACT_IMG, 0, 0, W, H);
+    const k = Math.min(1, t / 600);
+    const zoom = 1 + 0.05 * k;
+    const sw = CONTRACT_IMG.naturalWidth / zoom;
+    const sh = CONTRACT_IMG.naturalHeight / zoom;
+    const sx = (CONTRACT_IMG.naturalWidth - sw) * (0.5 - 0.3 * k);
+    const sy = (CONTRACT_IMG.naturalHeight - sh) * (0.5 - 0.2 * k);
+    ctx.drawImage(CONTRACT_IMG, sx, sy, sw, sh, 0, 0, W, H);
   }
   ctx.fillStyle = 'rgba(12,12,12,0.72)';
   ctx.fillRect(470, 686, 340, 26);

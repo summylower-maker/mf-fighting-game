@@ -242,12 +242,14 @@ class Game {
       return;
     }
     if (st === 'roundEnd') {
+      this._stepKO();
       this.fx.update();
       if (this.stateT > 150) this.startRound();
       this.input.endFrame();
       return;
     }
     if (st === 'win') {
+      this._stepKO();
       this.fx.update();
       if (this.slowmoT > 0) this.slowmoT--;
       if (this.stateT > 40 && !this.fx.moneyActive) this.fx.startMoneyRain(70);
@@ -397,6 +399,23 @@ class Game {
     this.fx.update();
   }
 
+  _stepKO() {
+    // The KO fall is driven by the loser's stateT, but fighters are not
+    // stepped outside the fight — advance the loser here so the crumple
+    // plays out through roundEnd/win, and fire the impact burst once
+    // when the body lands. The winner is left alone (its win pose was
+    // already frozen at stateT 0 in earlier versions).
+    const loser = this.loser;
+    if (!loser || loser.state !== 'ko') return;
+    loser.update({}, this._worldFor(loser, this.winner));
+    if (!loser._koBurst && loser.stateT >= 34) {
+      loser._koBurst = true;
+      this.fx.spawnPoof(loser.x, FLOOR - 8, '#c9bfa5');
+      this.fx.spawnSparks(loser.x, FLOOR - 24, '#e8e4d8', 10);
+      this.fx.addShake(6);
+    }
+  }
+
   _onKO(loser) {
     if (this.state !== 'fight') return;
     const winner = loser === this.fighterA ? this.fighterB : this.fighterA;
@@ -435,9 +454,9 @@ class Game {
     } else if (st === 'pick') {
       R.drawPick(ctx, this, t, this.sel);
     } else if (st === 'contract') {
-      R.drawContract(ctx, t);
+      R.drawContract(ctx, this.stateT);
     } else if (st === 'cutscene') {
-      R.drawCutscenePanel(ctx, this.cutIndex, t);
+      R.drawCutscenePanel(ctx, this.cutIndex, this.cutT);
     } else if (st === 'shot-cutscene') {
       R.drawCutsceneGrid(ctx, 120);
     } else if (st === 'intro' || st === 'fight' || st === 'roundEnd') {

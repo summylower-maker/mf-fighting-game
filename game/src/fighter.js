@@ -57,6 +57,7 @@ export class Fighter {
     this.meter = 0;           // super meter 0..SUPER_MAX
     this.combo = 0;           // consecutive hits landed (as the attacker)
     this.comboT = 0;          // frames since the last combo hit landed
+    this._koBurst = false;    // impact burst fired for this KO
   }
 
   reset(x, facing) {
@@ -71,6 +72,7 @@ export class Fighter {
     this.onGround = true; this.blocking = false;
     this.flash = 0; this.blinkT = 0;
     this.meter = 0; this.combo = 0; this.comboT = 0;
+    this._koBurst = false;
   }
 
   get busy() {
@@ -358,8 +360,9 @@ export class Fighter {
     if (this.hp <= 0) {
       this.state = 'ko';
       this.stateT = 0;
-      this.vy = -7;
-      this.onGround = false;
+      // stay grounded — the crumple plays in place over ~36 frames
+      // instead of launching the body into the air
+      this.vy = 0;
       world.audio.ko();
       return 'ko';
     }
